@@ -164,8 +164,7 @@ const edgeSpark = spark(graph.nodes.map((n) => graph.edges.filter((e) => e.sourc
     </div>
   </section>
 
-  <script is:inline define:vars={{ graph }} src="https://unpkg.com/cytoscape@3.30.1/dist/cytoscape.min.js"></script>
-  <script is:inline define:vars={{ graph }} src="https://unpkg.com/cytoscape-cose-bilkent@4.1.0/cytoscape-cose-bilkent.js"></script>
+  <script is:inline src="https://unpkg.com/cytoscape@3.30.1/dist/cytoscape.min.js"></script>
   <script is:inline define:vars={{ graph }}>
     const palette = {
       page: "#163A5F", layout: "#9C7C2F", component: "#4F6B4D",
@@ -211,7 +210,17 @@ const edgeSpark = spark(graph.nodes.map((n) => graph.edges.filter((e) => e.sourc
         { selector: ".dim", style: { opacity: 0.12 } },
         { selector: ".focus", style: { "border-color": "#9C7C2F", "border-width": 2.5 } },
       ],
-      layout: { name: "cose-bilkent", animate: false, nodeDimensionsIncludeLabels: true, randomize: false, idealEdgeLength: 110, nodeRepulsion: 8500 },
+      layout: {
+        name: "cose",
+        animate: false,
+        nodeDimensionsIncludeLabels: true,
+        randomize: true,
+        idealEdgeLength: 95,
+        nodeRepulsion: 6500,
+        gravity: 0.18,
+        numIter: 1200,
+        padding: 30,
+      },
       wheelSensitivity: 0.2,
     });
 
@@ -237,6 +246,7 @@ const edgeSpark = spark(graph.nodes.map((n) => graph.edges.filter((e) => e.sourc
     });
 
     document.getElementById("cy-fit").onclick = () => cy.fit(undefined, 30);
-    document.getElementById("cy-layout").onclick = () => cy.layout({ name: "cose-bilkent", animate: true, idealEdgeLength: 110 }).run();
+    document.getElementById("cy-layout").onclick = () =>
+      cy.layout({ name: "cose", animate: true, randomize: true, idealEdgeLength: 95, nodeRepulsion: 6500, gravity: 0.18, numIter: 1200, padding: 30 }).run();
   </script>
 </Layout>

@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import DagEditor from "../components/DagEditor.astro";
 
 const steps = [
   {
@@ -80,6 +81,22 @@ const steps = [
     </div>
   </section>
 
+  <!-- ── DAG editor (shared state with /dag) ─────────────────────────── -->
+  <section class="border-b border-[var(--color-line)]">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10">
+      <div class="flex items-baseline justify-between gap-4 mb-3">
+        <div>
+          <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold">Step 0 · optional</div>
+          <h2 class="font-display text-2xl text-[var(--color-navy)] mt-1" style="font-variation-settings: 'opsz' 48, 'SOFT' 60;">Build (or load) the study DAG</h2>
+        </div>
+        <div class="text-[12px] text-[var(--color-mute)] italic max-w-[40ch] text-right">
+          Optional but recommended. Variables you add here can be queued for screening in one click.
+        </div>
+      </div>
+      <DagEditor storageKey="causalmesina:dag" height="500px" />
+    </div>
+  </section>
+
   <section>
     <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10 grid lg:grid-cols-[1.7fr_1fr] gap-8 items-start">
 
@@ -111,7 +128,25 @@ const steps = [
         </div>
 
         <div class="card mt-6">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Step 2 — Screen a candidate variable</div>
+          <div class="flex items-baseline justify-between mb-3">
+            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold">Step 2 — Screen a candidate variable</div>
+            <div class="flex gap-2">
+              <label class="flex items-center gap-1.5 text-[11px] text-[var(--color-slate)] font-sans">
+                <input id="applyToDagToggle" type="checkbox" checked class="accent-[var(--color-navy)]"/>
+                Apply classification to DAG
+              </label>
+              <button id="queueFromDagBtn" class="text-[11px] px-2.5 py-1 border border-[var(--color-navy)] text-[var(--color-navy)] hover:bg-[var(--color-navy)] hover:text-[var(--color-paper)] transition font-sans">
+                Queue from DAG
+              </button>
+            </div>
+          </div>
+          <div id="dagQueueStrip" class="hidden mb-3 px-3 py-2 bg-[var(--color-gold-soft)]/40 border border-[var(--color-line)] text-[12px] font-sans">
+            <div class="flex items-baseline justify-between">
+              <span class="text-[var(--color-ink)]"><strong id="dagQueueCount">0</strong> variable(s) queued from DAG.</span>
+              <button id="clearQueueBtn" class="text-[10px] underline text-[var(--color-sienna)] hover:text-[var(--color-ink)]">clear queue</button>
+            </div>
+            <div id="dagQueueList" class="mt-1 text-[var(--color-mute)] italic text-[11px]"></div>
+          </div>
           <div id="variableEntry">
             <label class="block">
               <span class="text-sm font-medium text-[var(--color-ink)] block mb-1.5">Candidate variable name</span>
@@ -190,9 +225,72 @@ const steps = [
       yes: $("yesBtn"), no: $("noBtn"),
       liveExp: $("liveExposure"), liveOut: $("liveOutcome"), liveVar: $("liveVariable"), liveCnt: $("liveCount"),
       copyBtn: $("copyMethodsBtn"),
+      queueBtn: $("queueFromDagBtn"), clearQueueBtn: $("clearQueueBtn"),
+      queueStrip: $("dagQueueStrip"), queueCount: $("dagQueueCount"), queueList: $("dagQueueList"),
+      applyToDag: $("applyToDagToggle"),
     };
 
-    const state = { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false };
+    const state = { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false, dagQueue: [] };
+
+    // ── DAG queue integration ─────────────────────────────────────
+    const DAG_KEY = "causalmesina:dag";
+
+    function readDag() {
+      try { return JSON.parse(localStorage.getItem(DAG_KEY) || "null"); }
+      catch { return null; }
+    }
+    function writeDagRole(label, role) {
+      const dag = readDag();
+      if (!dag) return false;
+      const n = dag.nodes.find((x) => x.label === label);
+      if (!n) return false;
+      n.role = role;
+      localStorage.setItem(DAG_KEY, JSON.stringify(dag));
+      // Notify other tabs / on-page instances
+      window.dispatchEvent(new StorageEvent("storage", { key: DAG_KEY }));
+      return true;
+    }
+    function renderQueue() {
+      if (!state.dagQueue.length) {
+        els.queueStrip.classList.add("hidden"); return;
+      }
+      els.queueStrip.classList.remove("hidden");
+      els.queueCount.textContent = String(state.dagQueue.length);
+      els.queueList.textContent = state.dagQueue.slice(0, 6).join(" · ") + (state.dagQueue.length > 6 ? ` · +${state.dagQueue.length - 6} more` : "");
+    }
+    function loadQueueFromDag() {
+      const dag = readDag();
+      if (!dag) { alert("No DAG saved yet. Build one above and try again."); return; }
+      const already = new Set(state.results.map((r) => r.variable));
+      const queueable = dag.nodes
+        .filter((n) => n.role !== "exposure" && n.role !== "outcome")
+        .map((n) => n.label)
+        .filter((label) => !already.has(label));
+      if (!queueable.length) { alert("No queueable variables in the DAG (everything is already screened or marked as exposure/outcome)."); return; }
+      state.dagQueue = queueable;
+      // pre-fill the input with the first
+      if (!state.current) {
+        els.variable.value = state.dagQueue[0];
+      }
+      // also if exposure/outcome empty, auto-populate from DAG
+      const exp = dag.nodes.find((n) => n.role === "exposure");
+      const out = dag.nodes.find((n) => n.role === "outcome");
+      if (!els.exposure.value && exp) els.exposure.value = exp.label;
+      if (!els.outcome.value  && out) els.outcome.value  = out.label;
+      renderQueue();
+      syncLive();
+    }
+    function clearQueue() {
+      state.dagQueue = [];
+      renderQueue();
+    }
+    function popQueue() {
+      if (!state.dagQueue.length) return null;
+      return state.dagQueue.shift();
+    }
+    els.queueBtn?.addEventListener("click", loadQueueFromDag);
+    els.clearQueueBtn?.addEventListener("click", clearQueue);
+    // ──────────────────────────────────────────────────────────────
 
     function syncLive() {
       els.liveExp.textContent = els.exposure.value.trim() || "—";
@@ -264,25 +362,62 @@ const steps = [
       els.result.style.background = palette.bg;
       els.result.style.borderColor = palette.bd;
       els.result.classList.remove("hidden");
+
+      // ── Apply classification back to DAG ────────────────────────
+      // include → confounder; exclude (mediator/collider/instrument-like) → keep DAG role
+      // if it is already mediator/collider, otherwise mark as unobserved-ish; caution → unobserved
+      let dagWriteMsg = "";
+      if (els.applyToDag && els.applyToDag.checked) {
+        const dag = readDag();
+        if (dag) {
+          const node = dag.nodes.find((n) => n.label === state.current);
+          if (node) {
+            let newRole = node.role;
+            if (badge === "include") newRole = "confounder";
+            else if (badge === "exclude") {
+              // Keep an existing mediator/collider role; otherwise mark as unobserved
+              if (node.role !== "mediator" && node.role !== "collider") newRole = "unobserved";
+            } else if (badge === "caution") newRole = "unobserved";
+            if (newRole !== node.role) {
+              node.role = newRole;
+              localStorage.setItem(DAG_KEY, JSON.stringify(dag));
+              window.dispatchEvent(new StorageEvent("storage", { key: DAG_KEY }));
+              dagWriteMsg = `<div class="mt-2 text-[11px] italic" style="color:${palette.c}">DAG updated — <strong>${state.current}</strong> set to <em>${newRole}</em>.</div>`;
+            }
+          }
+        }
+      }
+      // ────────────────────────────────────────────────────────────
+
+      const next = state.dagQueue[0];
+      const nextLabel = next ? `Screen next (${next})` : "Screen another variable";
+
       els.result.innerHTML = `
         <div class="text-xs uppercase tracking-[0.12em] font-semibold" style="color:${palette.c}">Recommendation</div>
         <h3 class="font-serif text-xl mt-1 mb-2" style="color:${palette.c}">${title}</h3>
         <p class="text-sm" style="color:${palette.c}">${body}</p>
+        ${dagWriteMsg}
         <details class="mt-3 text-sm" style="color:${palette.c}">
           <summary class="cursor-pointer">Reasoning path</summary>
           <ul class="mt-2 pl-5 list-disc">${state.path.map((p) => `<li>${p}</li>`).join("")}</ul>
         </details>
         <div class="mt-4 flex gap-2">
-          <button id="nextVarBtn" class="px-4 py-2 bg-[var(--color-navy)] text-white text-sm rounded">Screen another variable</button>
+          <button id="nextVarBtn" class="px-4 py-2 bg-[var(--color-navy)] text-white text-sm rounded">${nextLabel}</button>
           <button id="viewSumBtn" class="px-4 py-2 border border-[var(--color-line-strong)] text-sm rounded">View summary</button>
         </div>
       `;
       document.getElementById("nextVarBtn").onclick = () => {
-        state.current = ""; els.variable.value = "";
-        els.varEntry.classList.remove("hidden"); els.result.classList.add("hidden");
+        state.current = "";
+        const queued = popQueue();
+        els.variable.value = queued || "";
+        renderQueue();
+        els.varEntry.classList.remove("hidden");
+        els.result.classList.add("hidden");
+        if (queued) els.variable.focus();
         syncLive();
       };
       document.getElementById("viewSumBtn").onclick = renderSummary;
+      renderQueue();
       syncLive();
     }
 
@@ -326,7 +461,8 @@ const steps = [
 
     els.resetBtn.addEventListener("click", () => {
       if (!confirm("Reset the whole session?")) return;
-      Object.assign(state, { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false });
+      Object.assign(state, { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false, dagQueue: [] });
+      renderQueue();
       els.exposure.disabled = false; els.outcome.disabled = false;
       els.exposure.value = ""; els.outcome.value = ""; els.variable.value = "";
       els.lockBtn.disabled = false; els.lockBtn.textContent = "Lock study context";

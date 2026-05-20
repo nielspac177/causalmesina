@@ -1,0 +1,635 @@
+---
+/*
+ * DagEditor — a fully editable causal DAG.
+ *
+ *   add/remove nodes (six roles)
+ *   add/remove edges (click-source, click-target)
+ *   drag to position
+ *   rename in place
+ *   import / export DAGitty syntax
+ *   persists to localStorage on every change
+ *
+ * Mountable multiple times on the same page (scoped by `id`).
+ * Cross-page state sharing via `storageKey`.
+ */
+interface Node {
+  id: string;
+  label: string;
+  role: "exposure" | "outcome" | "confounder" | "mediator" | "collider" | "unobserved";
+  x: number; y: number;
+}
+interface Edge { id?: string; s: string; t: string; style?: "dashed" }
+interface DagModel { nodes: Node[]; edges: Edge[] }
+
+interface Props {
+  id?: string;
+  storageKey?: string;
+  height?: string;
+  initialDag?: DagModel;
+  hideHelpers?: boolean;
+}
+
+const {
+  id = "dag-" + Math.random().toString(36).slice(2, 9),
+  storageKey = "causalmesina:dag",
+  height = "560px",
+  initialDag,
+  hideHelpers = false,
+} = Astro.props;
+
+// Default DAG — coiling vs clipping example
+const DEFAULT_DAG: DagModel = initialDag || {
+  nodes: [
+    { id: "treatment", label: "Treatment (Z)",         role: "exposure",   x: 180, y: 320 },
+    { id: "outcome",   label: "Outcome (Y)",            role: "outcome",    x: 760, y: 320 },
+    { id: "age",       label: "Age",                    role: "confounder", x: 380, y: 100 },
+    { id: "size",      label: "Aneurysm size",          role: "confounder", x: 470, y:  60 },
+    { id: "loc",       label: "Location",               role: "confounder", x: 560, y: 100 },
+    { id: "hh",        label: "Hunt-Hess",              role: "confounder", x: 270, y: 180 },
+    { id: "ctr",       label: "Centre volume",          role: "confounder", x: 670, y: 180 },
+    { id: "neck",      label: "Neck-dome ratio",        role: "unobserved", x: 470, y: 200 },
+    { id: "compl",     label: "Periproc. complication", role: "mediator",   x: 470, y: 410 },
+    { id: "ang_fu",    label: "Angio follow-up",        role: "collider",   x: 470, y: 520 },
+  ],
+  edges: [
+    { s: "age",  t: "treatment" }, { s: "age",  t: "outcome" },
+    { s: "size", t: "treatment" }, { s: "size", t: "outcome" },
+    { s: "loc",  t: "treatment" }, { s: "loc",  t: "outcome" },
+    { s: "hh",   t: "treatment" }, { s: "hh",   t: "outcome" },
+    { s: "ctr",  t: "treatment" }, { s: "ctr",  t: "outcome" },
+    { s: "neck", t: "treatment", style: "dashed" }, { s: "neck", t: "outcome", style: "dashed" },
+    { s: "treatment", t: "compl" }, { s: "compl",     t: "outcome" },
+    { s: "treatment", t: "ang_fu" }, { s: "outcome",   t: "ang_fu" },
+  ],
+};
+
+const ROLES = [
+  { id: "exposure",   label: "Exposure",   bg: "#163A5F", border: "#0A1929", text: "#FAF5EA" },
+  { id: "outcome",    label: "Outcome",    bg: "#9C7C2F", border: "#6F5418", text: "#FAF5EA" },
+  { id: "confounder", label: "Confounder", bg: "#D6DEC8", border: "#4F6B4D", text: "#1B365D" },
+  { id: "mediator",   label: "Mediator",   bg: "#ECC9B3", border: "#A85436", text: "#6c2d12" },
+  { id: "collider",   label: "Collider",   bg: "#FAF5EA", border: "#4a5468", text: "#1B365D" },
+  { id: "unobserved", label: "Unobserved", bg: "#FAF5EA", border: "#98a0ad", text: "#4a5468" },
+];
+---
+
+<div class="dag-editor" id={id} data-storage={storageKey}>
+
+  <!-- ─── Toolbar ──────────────────────────────────────────────────── -->
+  <div class="border border-[var(--color-line)] bg-[var(--color-vellum)]/60 border-b-0">
+    <div class="px-3 py-2 flex flex-wrap items-center gap-2 text-[11px] font-sans">
+      <!-- Add node group -->
+      <div class="flex items-center gap-1.5 border-r border-[var(--color-line)] pr-3">
+        <input data-role="new-name" type="text" placeholder="New variable name" maxlength="36"
+               class="px-2 py-1 border border-[var(--color-line)] bg-[var(--color-paper)] text-[12px] w-44 focus:outline-none focus:border-[var(--color-navy)]"/>
+        <select data-role="new-role"
+                class="px-2 py-1 border border-[var(--color-line)] bg-[var(--color-paper)] text-[12px] focus:outline-none focus:border-[var(--color-navy)]">
+          {ROLES.map((r) => <option value={r.id}>{r.label}</option>)}
+        </select>
+        <button data-role="add-node"
+                class="px-2.5 py-1 bg-[var(--color-navy)] text-[var(--color-paper)] hover:bg-[var(--color-ink)] transition font-medium">
+          + Add
+        </button>
+      </div>
+
+      <!-- Edge mode -->
+      <div class="flex items-center gap-1.5 border-r border-[var(--color-line)] pr-3">
+        <button data-role="edge-mode"
+                class="px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] data-[active=true]:bg-[var(--color-gold)] data-[active=true]:text-[var(--color-paper)] data-[active=true]:border-[var(--color-gold-deep)] transition font-medium"
+                data-active="false"
+                aria-pressed="false">
+          + Edge
+        </button>
+        <span data-role="edge-hint" class="text-[var(--color-mute)] italic hidden">click source, then target</span>
+      </div>
+
+      <!-- Selection actions -->
+      <div class="flex items-center gap-1.5 border-r border-[var(--color-line)] pr-3">
+        <button data-role="delete" disabled
+                class="px-2.5 py-1 border border-[var(--color-sienna)] text-[var(--color-sienna)] hover:bg-[var(--color-sienna-soft)] disabled:opacity-40 disabled:cursor-not-allowed transition font-medium">
+          Delete
+        </button>
+      </div>
+
+      <!-- Reset / fit -->
+      <div class="flex items-center gap-1.5 border-r border-[var(--color-line)] pr-3">
+        <button data-role="fit" class="px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] transition font-medium">Fit</button>
+        <button data-role="reset" class="px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] transition font-medium">Reset</button>
+      </div>
+
+      <!-- I/O -->
+      <div class="flex items-center gap-1.5 ml-auto">
+        <button data-role="import" class="px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] transition font-medium">Import</button>
+        <button data-role="export" class="px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] transition font-medium">Export</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="px-3 pb-2 flex flex-wrap gap-3 text-[10px] text-[var(--color-slate)] font-sans border-t border-[var(--color-line)] pt-1.5">
+      {ROLES.map((r) => (
+        <span class="flex items-center gap-1.5">
+          <span class="inline-block w-2.5 h-2.5" style={`background:${r.bg}; border:1px solid ${r.border};${r.id === "unobserved" ? " border-style:dashed;" : ""}`}></span>
+          {r.label}
+        </span>
+      ))}
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-[1fr_240px] border border-[var(--color-line)] bg-[var(--color-paper)]">
+    <!-- Canvas -->
+    <div data-role="canvas" style={`height:${height};background:#fcfaf5;`} class="border-r border-[var(--color-line)]"></div>
+
+    <!-- Side panel — selected element / adjustment set -->
+    <aside class="text-[12px] font-sans">
+      <div data-role="detail" class="px-3 py-3 border-b border-[var(--color-line)]">
+        <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1.5">Selection</div>
+        <p class="text-[var(--color-mute)] italic">Click a node or edge.</p>
+      </div>
+      {!hideHelpers && (
+        <div data-role="adjustment" class="px-3 py-3 border-b border-[var(--color-line)]">
+          <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1.5">Auto-detected adjustment set</div>
+          <ul class="space-y-0.5 text-[12px] text-[var(--color-ink)]"></ul>
+          <p class="text-[10px] text-[var(--color-mute)] mt-2 italic leading-snug">Variables with arrows into both exposure and outcome (simple confounders). Mediators and colliders are flagged but excluded.</p>
+        </div>
+      )}
+      <div class="px-3 py-3 text-[10px] text-[var(--color-mute)] font-sans">
+        <div class="uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1">Tips</div>
+        <ul class="space-y-1 leading-snug">
+          <li>· Drag a node to move it.</li>
+          <li>· Click a node, then any role above to change it.</li>
+          <li>· Edge mode: click source then target.</li>
+          <li>· Selected + Delete or Backspace removes it.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Hidden import textarea -->
+  <div data-role="io" class="hidden border border-t-0 border-[var(--color-line)] bg-[var(--color-vellum)]/60 p-3">
+    <div class="flex justify-between items-baseline mb-2">
+      <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold" data-role="io-title">DAGitty model</div>
+      <div class="flex gap-2">
+        <button data-role="io-copy" class="text-[10px] px-2 py-0.5 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] font-sans">Copy</button>
+        <button data-role="io-apply" class="hidden text-[10px] px-2 py-0.5 bg-[var(--color-navy)] text-[var(--color-paper)] hover:bg-[var(--color-ink)] font-sans">Load into DAG</button>
+        <button data-role="io-close" class="text-[10px] px-2 py-0.5 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] font-sans">Close</button>
+      </div>
+    </div>
+    <textarea data-role="io-text" rows="9"
+              class="w-full font-mono text-[11px] p-2 border border-[var(--color-line)] bg-[var(--color-paper)] focus:outline-none focus:border-[var(--color-navy)] whitespace-pre"></textarea>
+  </div>
+</div>
+
+<script is:inline src="https://unpkg.com/cytoscape@3.30.1/dist/cytoscape.min.js"></script>
+<script is:inline define:vars={{ id, storageKey, DEFAULT_DAG, ROLES }}>
+(function () {
+  const root = document.getElementById(id);
+  if (!root) return;
+  const q = (sel) => root.querySelector(sel);
+  const qa = (sel) => root.querySelectorAll(sel);
+
+  const roleMap = Object.fromEntries(ROLES.map((r) => [r.id, r]));
+  const STATE = {
+    edgeMode: false,
+    edgeSource: null,
+    selected: null,         // cy element
+    cy: null,
+    dirty: false,
+  };
+
+  // ── persistence ──────────────────────────────────────────────────
+  function load() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return clone(DEFAULT_DAG);
+      const parsed = JSON.parse(raw);
+      if (!parsed?.nodes?.length) return clone(DEFAULT_DAG);
+      return parsed;
+    } catch {
+      return clone(DEFAULT_DAG);
+    }
+  }
+  function save() {
+    const nodes = STATE.cy.nodes().map((n) => ({
+      id: n.id(),
+      label: n.data("label"),
+      role: n.data("role"),
+      x: Math.round(n.position("x")),
+      y: Math.round(n.position("y")),
+    }));
+    const edges = STATE.cy.edges().map((e) => ({
+      s: e.data("source"),
+      t: e.data("target"),
+      style: e.data("dashed") === "dashed" ? "dashed" : undefined,
+    }));
+    localStorage.setItem(storageKey, JSON.stringify({ nodes, edges }));
+    document.dispatchEvent(new CustomEvent("dag-changed", { detail: { storageKey } }));
+    refreshAdjustment();
+  }
+  function clone(d) { return JSON.parse(JSON.stringify(d)); }
+
+  // ── cytoscape ────────────────────────────────────────────────────
+  function buildElements(dag) {
+    return [
+      ...dag.nodes.map((n) => ({
+        data: { id: n.id, label: n.label, role: n.role },
+        position: { x: n.x, y: n.y },
+      })),
+      ...dag.edges.map((e, i) => ({
+        data: {
+          id: e.id || `e_${e.s}_${e.t}_${i}`,
+          source: e.s, target: e.t,
+          dashed: e.style === "dashed" ? "dashed" : "solid",
+        },
+      })),
+    ];
+  }
+
+  function init() {
+    const dag = load();
+    STATE.cy = cytoscape({
+      container: q('[data-role="canvas"]'),
+      elements: buildElements(dag),
+      layout: { name: "preset" },
+      wheelSensitivity: 0.2,
+      minZoom: 0.4, maxZoom: 2.5,
+      style: [
+        {
+          selector: "node",
+          style: {
+            "shape": "round-rectangle",
+            "label": "data(label)",
+            "text-wrap": "wrap",
+            "text-valign": "center",
+            "text-halign": "center",
+            "text-max-width": 110,
+            "font-family": "'IBM Plex Sans', sans-serif",
+            "font-size": 11,
+            "font-weight": 500,
+            "padding": 10,
+            "width": "label",
+            "height": "label",
+            "border-width": 1.4,
+            "background-color": (e) => roleMap[e.data("role")]?.bg     || "#FAF5EA",
+            "border-color":     (e) => roleMap[e.data("role")]?.border || "#4a5468",
+            "color":            (e) => roleMap[e.data("role")]?.text   || "#1B365D",
+          },
+        },
+        { selector: 'node[role = "unobserved"]', style: { "border-style": "dashed" } },
+        {
+          selector: "edge",
+          style: {
+            "width": 1.4,
+            "line-color": "#4a5468",
+            "target-arrow-color": "#4a5468",
+            "target-arrow-shape": "triangle",
+            "arrow-scale": 1.1,
+            "curve-style": "bezier",
+            "line-style": "data(dashed)",
+          },
+        },
+        { selector: "edge[dashed = 'dashed']", style: { "line-style": "dashed", "line-color": "#98a0ad", "target-arrow-color": "#98a0ad" } },
+        { selector: ":selected", style: { "border-width": 3, "border-color": "#9C7C2F", "line-color": "#9C7C2F", "target-arrow-color": "#9C7C2F" } },
+        { selector: ".edge-source", style: { "border-width": 3, "border-color": "#9C7C2F", "border-style": "double" } },
+      ],
+    });
+    STATE.cy.fit(undefined, 30);
+
+    STATE.cy.on("tap", "node", onNodeTap);
+    STATE.cy.on("tap", "edge", onEdgeTap);
+    STATE.cy.on("tap", (e) => { if (e.target === STATE.cy) clearSelection(); });
+    STATE.cy.on("dragfree", "node", () => save());
+    refreshAdjustment();
+  }
+
+  // ── node / edge ops ──────────────────────────────────────────────
+  function uniqueId(base) {
+    let i = 0, id = base;
+    while (STATE.cy.getElementById(id).length) { i++; id = `${base}_${i}`; }
+    return id;
+  }
+  function addNode(label, role) {
+    const id = uniqueId(label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "node");
+    // Place at the visible viewport center
+    const ext = STATE.cy.extent();
+    const x = (ext.x1 + ext.x2) / 2 + (Math.random() * 60 - 30);
+    const y = (ext.y1 + ext.y2) / 2 + (Math.random() * 60 - 30);
+    STATE.cy.add({ data: { id, label, role }, position: { x, y } });
+    save();
+  }
+  function deleteSelected() {
+    const sel = STATE.selected;
+    if (!sel) return;
+    if (sel.isNode()) sel.connectedEdges().remove();
+    sel.remove();
+    clearSelection();
+    save();
+  }
+  function setRole(node, role) { node.data("role", role); save(); }
+  function renameNode(node, label) { node.data("label", label || node.id()); save(); }
+
+  function tryAddEdge(target) {
+    if (!STATE.edgeSource) {
+      STATE.edgeSource = target;
+      target.addClass("edge-source");
+      q('[data-role="edge-hint"]').textContent = `source: ${target.data("label")}. click target…`;
+      return;
+    }
+    if (STATE.edgeSource.id() === target.id()) {
+      // cancel
+      STATE.edgeSource.removeClass("edge-source");
+      STATE.edgeSource = null;
+      q('[data-role="edge-hint"]').textContent = "click source, then target";
+      return;
+    }
+    const eid = `e_${STATE.edgeSource.id()}_${target.id()}_${Date.now()}`;
+    if (!STATE.cy.edges(`[source="${STATE.edgeSource.id()}"][target="${target.id()}"]`).length) {
+      STATE.cy.add({ data: { id: eid, source: STATE.edgeSource.id(), target: target.id(), dashed: "solid" } });
+    }
+    STATE.edgeSource.removeClass("edge-source");
+    STATE.edgeSource = null;
+    q('[data-role="edge-hint"]').textContent = "edge created. click another source…";
+    save();
+  }
+
+  // ── selection / panel ────────────────────────────────────────────
+  function onNodeTap(evt) {
+    const n = evt.target;
+    if (STATE.edgeMode) { tryAddEdge(n); return; }
+    selectElement(n);
+  }
+  function onEdgeTap(evt) {
+    if (STATE.edgeMode) return;
+    selectElement(evt.target);
+  }
+  function selectElement(el) {
+    STATE.cy.elements().unselect();
+    el.select();
+    STATE.selected = el;
+    q('[data-role="delete"]').disabled = false;
+    renderDetail();
+  }
+  function clearSelection() {
+    if (STATE.cy) STATE.cy.elements().unselect();
+    STATE.selected = null;
+    q('[data-role="delete"]').disabled = true;
+    renderDetail();
+  }
+
+  function renderDetail() {
+    const box = q('[data-role="detail"]');
+    if (!STATE.selected) {
+      box.innerHTML = `
+        <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1.5">Selection</div>
+        <p class="text-[var(--color-mute)] italic">Click a node or edge.</p>`;
+      return;
+    }
+    if (STATE.selected.isNode()) {
+      const n = STATE.selected;
+      const role = n.data("role");
+      box.innerHTML = `
+        <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1.5">Node</div>
+        <input data-role="rename" value="${escapeHtml(n.data("label"))}" maxlength="36"
+               class="w-full mb-2 px-2 py-1 border border-[var(--color-line)] bg-[var(--color-paper)] text-[12px] focus:outline-none focus:border-[var(--color-navy)]"/>
+        <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-mute)] font-semibold mb-1">Role</div>
+        <div class="grid grid-cols-2 gap-1">
+          ${ROLES.map((r) => `
+            <button data-role-pick="${r.id}"
+                    class="text-[10px] px-2 py-1 border ${r.id === role ? "border-[var(--color-gold)] bg-[var(--color-gold-soft)]" : "border-[var(--color-line)] hover:border-[var(--color-line-strong)]"} text-left">
+              <span class="inline-block w-2 h-2 mr-1 align-middle" style="background:${r.bg};border:1px solid ${r.border}${r.id === "unobserved" ? ";border-style:dashed" : ""}"></span>${r.label}
+            </button>
+          `).join("")}
+        </div>
+        <div class="mt-2 text-[10px] text-[var(--color-mute)]">id: <code class="text-[10px]">${n.id()}</code></div>
+      `;
+      box.querySelector('[data-role="rename"]').addEventListener("change", (e) => renameNode(n, e.target.value));
+      box.querySelectorAll("[data-role-pick]").forEach((b) =>
+        b.addEventListener("click", () => { setRole(n, b.getAttribute("data-role-pick")); renderDetail(); })
+      );
+    } else {
+      const e = STATE.selected;
+      box.innerHTML = `
+        <div class="text-[10px] uppercase tracking-[0.18em] text-[var(--color-gold-deep)] font-semibold mb-1.5">Edge</div>
+        <div class="text-[12px] text-[var(--color-ink)] mb-1"><strong>${escapeHtml(STATE.cy.getElementById(e.data("source")).data("label"))}</strong> → <strong>${escapeHtml(STATE.cy.getElementById(e.data("target")).data("label"))}</strong></div>
+        <button data-role-dash class="text-[10px] mt-2 px-2 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)]">
+          ${e.data("dashed") === "dashed" ? "Make solid" : "Make dashed (latent)"}
+        </button>`;
+      box.querySelector("[data-role-dash]").addEventListener("click", () => {
+        e.data("dashed", e.data("dashed") === "dashed" ? "solid" : "dashed");
+        save();
+        renderDetail();
+      });
+    }
+  }
+
+  function escapeHtml(s) { return (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  // ── auto-detected adjustment set ─────────────────────────────────
+  function refreshAdjustment() {
+    const out = root.querySelector('[data-role="adjustment"] ul');
+    if (!out) return;
+    const cy = STATE.cy;
+    if (!cy) return;
+    const exps = cy.nodes('[role = "exposure"]');
+    const outs = cy.nodes('[role = "outcome"]');
+    const items = [];
+    cy.nodes().forEach((n) => {
+      const role = n.data("role");
+      if (role === "exposure" || role === "outcome") return;
+      const toExp = exps.some((e) => cy.edges(`[source="${n.id()}"][target="${e.id()}"]`).length);
+      const toOut = outs.some((e) => cy.edges(`[source="${n.id()}"][target="${e.id()}"]`).length);
+      const fromExp = exps.some((e) => cy.edges(`[source="${e.id()}"][target="${n.id()}"]`).length);
+      const fromOut = outs.some((e) => cy.edges(`[source="${e.id()}"][target="${n.id()}"]`).length);
+      let status = "—";
+      if (toExp && toOut) status = "include";
+      else if (fromExp && toOut) status = "mediator";
+      else if (fromExp && fromOut) status = "collider";
+      else if (role === "unobserved" && (toExp || toOut)) status = "unobserved";
+      if (status !== "—") items.push({ name: n.data("label"), status, role });
+    });
+    out.innerHTML = items.length
+      ? items.map((it) => {
+          const cls = it.status === "include" ? "badge-include" : it.status === "unobserved" ? "badge-caution" : "badge-exclude";
+          return `<li class="flex justify-between gap-2 py-0.5 border-b border-[var(--color-line)] last:border-0"><span>${escapeHtml(it.name)}</span><span class="badge ${cls} text-[9px]">${it.status}</span></li>`;
+        }).join("")
+      : `<li class="text-[var(--color-mute)] italic">No backdoor candidates yet. Add nodes with arrows to both exposure and outcome.</li>`;
+  }
+
+  // ── toolbar wiring ───────────────────────────────────────────────
+  q('[data-role="add-node"]').addEventListener("click", () => {
+    const name = q('[data-role="new-name"]').value.trim();
+    if (!name) { q('[data-role="new-name"]').focus(); return; }
+    const role = q('[data-role="new-role"]').value;
+    addNode(name, role);
+    q('[data-role="new-name"]').value = "";
+    q('[data-role="new-name"]').focus();
+  });
+  q('[data-role="new-name"]').addEventListener("keydown", (e) => {
+    if (e.key === "Enter") q('[data-role="add-node"]').click();
+  });
+
+  q('[data-role="edge-mode"]').addEventListener("click", (e) => {
+    STATE.edgeMode = !STATE.edgeMode;
+    e.currentTarget.setAttribute("data-active", STATE.edgeMode);
+    e.currentTarget.setAttribute("aria-pressed", STATE.edgeMode);
+    q('[data-role="edge-hint"]').classList.toggle("hidden", !STATE.edgeMode);
+    q('[data-role="edge-hint"]').textContent = STATE.edgeMode ? "click source, then target" : "";
+    if (!STATE.edgeMode && STATE.edgeSource) {
+      STATE.edgeSource.removeClass("edge-source");
+      STATE.edgeSource = null;
+    }
+  });
+
+  q('[data-role="delete"]').addEventListener("click", deleteSelected);
+  q('[data-role="fit"]').addEventListener("click", () => STATE.cy.fit(undefined, 30));
+  q('[data-role="reset"]').addEventListener("click", () => {
+    if (!confirm("Reset to the default example DAG? Your edits will be lost.")) return;
+    localStorage.removeItem(storageKey);
+    STATE.cy.elements().remove();
+    STATE.cy.add(buildElements(clone(DEFAULT_DAG)));
+    STATE.cy.fit(undefined, 30);
+    clearSelection();
+    save();
+  });
+
+  // Import / Export panels
+  const ioPanel = q('[data-role="io"]');
+  const ioText  = q('[data-role="io-text"]');
+  const ioTitle = q('[data-role="io-title"]');
+  const ioApply = q('[data-role="io-apply"]');
+
+  q('[data-role="export"]').addEventListener("click", () => {
+    ioPanel.classList.remove("hidden");
+    ioApply.classList.add("hidden");
+    ioTitle.textContent = "DAGitty model — paste into dagitty.net";
+    ioText.value = toDagitty();
+    ioText.readOnly = true;
+  });
+
+  q('[data-role="import"]').addEventListener("click", () => {
+    ioPanel.classList.remove("hidden");
+    ioApply.classList.remove("hidden");
+    ioTitle.textContent = "Paste a DAGitty model";
+    ioText.value = "";
+    ioText.readOnly = false;
+    ioText.placeholder = "dag {\n  treatment [exposure]\n  outcome [outcome]\n  age -> treatment\n  age -> outcome\n  treatment -> outcome\n}";
+    ioText.focus();
+  });
+
+  q('[data-role="io-close"]').addEventListener("click", () => ioPanel.classList.add("hidden"));
+  q('[data-role="io-copy"]').addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(ioText.value);
+      const btn = q('[data-role="io-copy"]'); btn.textContent = "Copied ✓";
+      setTimeout(() => (btn.textContent = "Copy"), 1500);
+    } catch {}
+  });
+  ioApply.addEventListener("click", () => {
+    const parsed = fromDagitty(ioText.value);
+    if (!parsed) { alert("Could not parse — check syntax."); return; }
+    STATE.cy.elements().remove();
+    STATE.cy.add(buildElements(parsed));
+    STATE.cy.layout({ name: "cose", animate: false, idealEdgeLength: 110, randomize: true }).run();
+    clearSelection();
+    save();
+    ioPanel.classList.add("hidden");
+  });
+
+  // Global keyboard
+  document.addEventListener("keydown", (e) => {
+    if (!root.contains(document.activeElement) && document.activeElement !== document.body) return;
+    if ((e.key === "Delete" || e.key === "Backspace") && STATE.selected) {
+      if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+      e.preventDefault();
+      deleteSelected();
+    }
+    if (e.key === "Escape" && STATE.edgeMode) q('[data-role="edge-mode"]').click();
+  });
+
+  // Cross-page sync — reload if another page edited the same DAG
+  window.addEventListener("storage", (e) => {
+    if (e.key === storageKey) {
+      STATE.cy.elements().remove();
+      STATE.cy.add(buildElements(load()));
+      STATE.cy.fit(undefined, 30);
+      clearSelection();
+      refreshAdjustment();
+    }
+  });
+
+  // ── DAGitty syntax ───────────────────────────────────────────────
+  function toDagitty() {
+    const lines = ["dag {"];
+    STATE.cy.nodes().forEach((n) => {
+      const flags = [];
+      if (n.data("role") === "exposure") flags.push("exposure");
+      if (n.data("role") === "outcome")  flags.push("outcome");
+      if (n.data("role") === "unobserved") flags.push("latent");
+      const label = n.data("label").replace(/"/g, '\\"');
+      const pos = `pos="${(n.position("x")/120).toFixed(2)},${(-n.position("y")/120).toFixed(2)}"`;
+      lines.push(`  ${n.id()} [${[...flags, pos].filter(Boolean).join(",")}]  // ${label}`);
+    });
+    STATE.cy.edges().forEach((e) => lines.push(`  ${e.data("source")} -> ${e.data("target")}`));
+    lines.push("}");
+    return lines.join("\n");
+  }
+
+  function fromDagitty(src) {
+    try {
+      const nodes = []; const edges = []; const labels = {};
+      const lines = src.split(/\r?\n/);
+      const idRe   = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[([^\]]*)\])?\s*(?:\/\/\s*(.+))?\s*$/;
+      const edgeRe = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*->\s*([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$/;
+      for (const ln of lines) {
+        if (!ln.trim() || /^\s*(dag|graph)\s*\{?/.test(ln) || /^\s*\}\s*$/.test(ln)) continue;
+        let m = ln.match(edgeRe);
+        if (m) { edges.push({ s: m[1], t: m[2] }); continue; }
+        m = ln.match(idRe);
+        if (m) {
+          const [, id, attrs, comment] = m;
+          let role = "confounder";
+          let x, y;
+          if (attrs) {
+            if (/exposure/.test(attrs)) role = "exposure";
+            else if (/outcome/.test(attrs)) role = "outcome";
+            else if (/latent|unobserved/.test(attrs)) role = "unobserved";
+            const p = attrs.match(/pos\s*=\s*"([-\d.]+)\s*,\s*([-\d.]+)"/);
+            if (p) { x = parseFloat(p[1]) * 120; y = -parseFloat(p[2]) * 120; }
+          }
+          nodes.push({ id, label: (comment || id).trim(), role, x: x ?? 0, y: y ?? 0 });
+          labels[id] = (comment || id).trim();
+        }
+      }
+      // assign random positions where missing
+      let i = 0;
+      for (const n of nodes) {
+        if (n.x === 0 && n.y === 0) { n.x = 200 + (i % 4) * 120; n.y = 100 + Math.floor(i / 4) * 120; }
+        i++;
+      }
+      // also include implicitly-referenced nodes from edges
+      const ids = new Set(nodes.map((n) => n.id));
+      for (const e of edges) {
+        for (const id of [e.s, e.t]) {
+          if (!ids.has(id)) { nodes.push({ id, label: id, role: "confounder", x: 300, y: 300 }); ids.add(id); }
+        }
+      }
+      if (!nodes.length) return null;
+      return { nodes, edges };
+    } catch { return null; }
+  }
+
+  // expose a small API for /tool integration
+  window[`__dagEditor_${id}`] = {
+    getModel: () => JSON.parse(localStorage.getItem(storageKey) || "null") || clone(DEFAULT_DAG),
+    listVariables: () => {
+      const dag = JSON.parse(localStorage.getItem(storageKey) || "null") || clone(DEFAULT_DAG);
+      return dag.nodes.filter((n) => n.role !== "exposure" && n.role !== "outcome");
+    },
+    setRoleByLabel: (label, role) => {
+      const n = STATE.cy.nodes().filter((x) => x.data("label") === label)[0];
+      if (n) { n.data("role", role); save(); }
+    },
+  };
+
+  init();
+})();
+</script>
