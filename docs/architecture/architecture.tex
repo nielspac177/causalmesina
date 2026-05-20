@@ -1,0 +1,383 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{gold}{HTML}{B8860B}
+\definecolor{slate}{HTML}{475569}
+\definecolor{cream}{HTML}{FAF7F2}
+\definecolor{linecol}{HTML}{E3DCCF}
+\definecolor{codebg}{HTML}{F8F6F0}
+\definecolor{commentgreen}{HTML}{5C7C5A}
+\definecolor{keywordnavy}{HTML}{1B365D}
+\definecolor{stringbrown}{HTML}{6c2d12}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=navy,
+  citecolor=navy,
+}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{navy}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\color{slate}}{\thesubsubsection}{0.5em}{}
+
+\lstdefinestyle{cmcode}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{linecol},
+  numbers=left,
+  numberstyle=\tiny\color{slate},
+  numbersep=8pt,
+  xleftmargin=2.4em,
+  breaklines=true,
+  showstringspaces=false,
+  keywordstyle=\color{keywordnavy}\bfseries,
+  commentstyle=\color{commentgreen}\itshape,
+  stringstyle=\color{stringbrown},
+  captionpos=b,
+  tabsize=2,
+}
+\lstset{style=cmcode}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\textsc{causalmesina}}}
+\fancyhead[R]{\textcolor{slate}{Architecture \& code companion}}
+\fancyfoot[C]{\textcolor{slate}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linecol}\leaders\hrule height \headrulewidth\hfill}}
+
+\title{\textcolor{navy}{causalmesina}\\[0.4em]\large\color{slate}A line-by-line architecture and code companion}
+\author{\textcolor{slate}{Niels Pacheco}}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent This document accompanies the \texttt{causalmesina} repository. It explains, file by file and (where meaningful) line by line, why each piece of the application exists, what role it plays in the larger architecture, and what design choices it implements. The intended reader is a clinician-developer familiar with the substantive content of propensity score matching who would like to understand or extend the site.
+\end{abstract}
+
+\tableofcontents
+
+\section{Top-down architecture}
+
+The site is a static Astro 5 application built into HTML that GitHub Pages serves. There is no runtime back end. All interactivity is delivered by small, hand-written JavaScript blocks attached to specific pages. The architecture has three layers:
+
+\begin{enumerate}[leftmargin=2em,topsep=0.3em,itemsep=0.2em]
+  \item \textbf{Build-time scanning.} The \texttt{code} page reads the project's own source files at build time via \texttt{src/lib/scanSource.ts}, computes a dependency graph, and embeds it into the generated HTML. There is no client-side filesystem access.
+  \item \textbf{Page rendering.} \texttt{src/pages/*.astro} files render content and structural HTML; the shared \texttt{Layout.astro} wraps every page; \texttt{Header.astro} and \texttt{Footer.astro} carry navigation.
+  \item \textbf{Browser interactivity.} Two pages ship interactive JavaScript: \texttt{/dag} (Cytoscape-rendered causal diagram) and \texttt{/tool} (covariate-screening decision flow). Both are hydrated from a single inline \texttt{<script>} tag with data baked in at build time.
+\end{enumerate}
+
+The site avoids client-side frameworks by design. Astro components compile to HTML; only the two pages that genuinely need DOM-level interactivity load JavaScript, and that JavaScript is hand-written rather than React-style. This is a deliberate choice: clinicians reviewing the source should be able to read it the way they would read a paper, top to bottom, with no transpilation magic.
+
+\subsection{File layout}
+
+\begin{verbatim}
+causalmesina/
+  astro.config.mjs          Astro + Tailwind v4 + KaTeX + MDX setup
+  package.json              Dependencies, scripts
+  tsconfig.json             Astro's strict TypeScript preset
+  src/
+    layouts/Layout.astro    Shell: head, fonts, header, footer
+    components/             Hero, Header, Footer, CodeTabs
+    pages/                  index, dag, tool, code, references
+    styles/global.css       Tailwind v4 theme + academic prose
+    lib/scanSource.ts       Build-time AST-ish scanner
+  scripts/
+    build-callgraph.mjs     Standalone CLI exporting callgraph.json
+  docs/
+    architecture/           This document
+  public/
+    favicon.svg             Logo
+\end{verbatim}
+
+\section{Configuration files}
+
+\subsection{\texttt{package.json}}
+
+\begin{lstlisting}[language=,caption={package.json}]
+{
+  "name": "causalmesina",
+  "type": "module",
+  "scripts": {
+    "dev":     "astro dev",
+    "build":   "astro build",
+    "preview": "astro preview",
+    "pdf":     "cd docs/architecture && pdflatex architecture.tex"
+  },
+  ...
+}
+\end{lstlisting}
+
+The \texttt{type: module} declaration lets Node treat every \texttt{.js} file as an ES module without a \texttt{.mjs} extension. The \texttt{pdf} script rebuilds this very document; running it twice is idiomatic so cross-references and the table of contents resolve.
+
+\subsection{\texttt{astro.config.mjs}}
+
+\begin{lstlisting}[language=JavaScript,caption={astro.config.mjs --- key choices}]
+export default defineConfig({
+  site: "https://nielspac177.github.io",
+  base: "/causalmesina",
+  integrations: [mdx({ remarkPlugins: [remarkMath],
+                       rehypePlugins: [rehypeKatex] }),
+                 sitemap()],
+  vite: { plugins: [tailwindcss()] },
+  markdown: {
+    remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex],
+    shikiConfig: { themes: { light: "github-light" }, wrap: true },
+  },
+});
+\end{lstlisting}
+
+\textbf{Why \texttt{base: "/causalmesina"}.} GitHub Pages serves project sites under \texttt{/REPO\_NAME/}, so all internal links must respect that prefix. The \texttt{base} option, combined with the per-page \texttt{const base = import.meta.env.BASE\_URL.replace(/\textbackslash/\$/, "")} idiom, lets the same code work in dev (\texttt{/}) and prod.
+
+\textbf{Why MDX + math.} \texttt{remark-math} converts \verb|$...$| into TeX nodes; \texttt{rehype-katex} renders them as HTML+CSS via KaTeX, which is faster and accessibility-friendlier than client-side MathJax. The KaTeX stylesheet is imported once in \texttt{global.css}.
+
+\textbf{Why Tailwind v4 via \texttt{vite}.} The v4 plugin reads design tokens from CSS \texttt{@theme} blocks rather than \texttt{tailwind.config.js}, eliminating the JavaScript-side config file. Tokens are co-located with the styles that consume them.
+
+\section{Styles --- \texttt{src/styles/global.css}}
+
+The stylesheet is short, deliberately. The \texttt{@theme} block at the top defines design tokens (colour, typography). The \texttt{@layer base} block establishes typographic defaults; \texttt{@layer components} carries the academic-prose utilities used by content pages.
+
+\subsection{Design tokens (lines 4--29)}
+
+\begin{lstlisting}[language=,caption={\texttt{src/styles/global.css} --- theme tokens}]
+@theme {
+  --color-cream:      #faf7f2;   /* page background */
+  --color-cream-deep: #f3ede2;   /* slightly darker sections */
+  --color-ink:        #0b1f3a;   /* body text */
+  --color-navy:       #1b365d;   /* primary brand */
+  --color-gold:       #b8860b;   /* accent, kickers */
+  --color-sage:       #5c7c5a;   /* include / OK */
+  --color-sienna:     #b85c38;   /* exclude / warn */
+  ...
+  --font-serif: "Source Serif 4", Georgia, ...;
+  --font-sans:  "Inter", ui-sans-serif, ...;
+  --font-mono:  "JetBrains Mono", ...;
+}
+\end{lstlisting}
+
+These six colour roles map onto the three semantic states the site uses everywhere: \emph{neutral} (slate / ink), \emph{positive / include} (sage), and \emph{warning / exclude} (sienna). The gold is reserved for emphasis: kickers, accent text, and the highlighted side of the hero.
+
+\subsection{Academic prose (lines 92--159)}
+
+The \texttt{.prose-academic} class anchors the long-form content sections. The max-width is \texttt{68ch} --- this is the optical sweet spot for serif body type at 17--18px; longer lines fatigue the eye, shorter ones break paragraph rhythm. Section headings (\texttt{h2}) are underlined with a hairline rule that mimics journal article typography.
+
+\subsection{Components (lines 161--240)}
+
+The \texttt{.card} / \texttt{.card-warm} classes are the only non-utility components. Everything else --- buttons, layouts, grids --- is built directly with Tailwind utility classes in the \texttt{.astro} files. This avoids the trap of premature abstraction: a button class would need so many modifiers (size, intent, full-width, icon) that maintaining it would cost more than just writing the utilities inline.
+
+\section{Layout --- \texttt{src/layouts/Layout.astro}}
+
+Every page wraps its content with \texttt{<Layout>}. The frontmatter exposes three props (\texttt{title}, \texttt{description}, \texttt{active}), all optional. \texttt{active} is the only one that propagates downward --- it lets the \texttt{<Header>} highlight the current navigation item without each page having to know its own slug a second time.
+
+\begin{lstlisting}[language=HTML,caption={\texttt{Layout.astro} --- font preconnect}]
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4..."
+      rel="stylesheet">
+\end{lstlisting}
+
+The two \texttt{preconnect} hints save one round-trip for the font CSS by warming the TLS/HTTPS connection while the browser is still parsing HTML. Loading the font CSS through Google rather than self-hosting is a deliberate trade-off: lower maintenance, slightly slower first paint, acceptable for an educational static site.
+
+\section{Components}
+
+\subsection{\texttt{Header.astro}}
+
+The header keeps navigation flat: a single row of links, no dropdown. Each entry uses the \texttt{active} prop to highlight the current section. Anchored links (\verb|#what|, \verb|#when|, \ldots) navigate within the index page; absolute paths (\texttt{/dag}, \texttt{/tool}, \texttt{/code}) navigate to dedicated pages.
+
+The \texttt{sticky top-0 z-40} utilities make the header pin to the top during scroll, which is the most common navigational pattern on long-form documentation sites. \texttt{backdrop-blur} provides the frosted-glass effect against the cream background, scrolling content stays legible under it.
+
+\subsection{\texttt{Hero.astro}}
+
+The hero is a two-column grid (\texttt{1.5fr / 1fr}). The left column carries the title, the lede, and three CTAs. The right column is a numbered table of contents using \texttt{\textsection 1}--\texttt{\textsection 4} markers in serif type --- a nod to academic-paper typography. On viewports narrower than \texttt{lg}, the two columns stack.
+
+The CTA hierarchy is intentional. The primary call (\emph{Start reading $\rightarrow$}) is filled navy. The secondary (\emph{Open the covariate-screening tool}) is outlined. The tertiary (\emph{Explore the DAG}) is text-only. Three levels are the practical maximum --- four or more forces readers to second-guess which to pick.
+
+\subsection{\texttt{CodeTabs.astro}}
+
+The reusable code-tabs component takes a list of \texttt{\{ label, lang, code \}} objects plus an \texttt{id} and an optional caption.
+
+\begin{lstlisting}[language=HTML,caption={\texttt{CodeTabs.astro} --- runtime behaviour}]
+document.querySelectorAll(".codetabs").forEach((root) => {
+  const tabs   = root.querySelectorAll("[role=tab]");
+  const panels = root.querySelectorAll("[data-panel]");
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const label = tab.getAttribute("data-tab");
+      tabs.forEach((t) =>
+        t.setAttribute("data-active", t === tab ? "true" : "false"));
+      panels.forEach((p) =>
+        p.setAttribute("data-active",
+          p.getAttribute("data-panel") === label ? "true" : "false"));
+    });
+  });
+});
+\end{lstlisting}
+
+\textbf{Scoping by class.} The \texttt{forEach} loop over \texttt{.codetabs} containers means multiple code-tabs instances on the same page do not interfere with each other --- each binds its own listeners against its own DOM subtree.
+
+\textbf{Data attributes, not classes, for state.} Active/inactive state is carried via \texttt{data-active="true|false"} rather than a toggled CSS class. This pairs with the Tailwind \texttt{data-[active=true]:...} selectors, which makes the relationship between state and style locally visible in the markup.
+
+\section{Pages}
+
+\subsection{\texttt{index.astro} --- the long-form guide}
+
+The index is the centerpiece. It is one page, four sections (\textsection 1--\textsection 4), each rendered as a two-column grid: a sticky aside on the left with a section marker, and a constrained-width prose column on the right.
+
+\textbf{Why one page.} A clinician arriving at the URL should encounter the entire methodological narrative without needing to navigate. Splitting \emph{What}, \emph{When}, and \emph{How} across pages adds clicks and breaks the conceptual flow that the prose is engineered to produce.
+
+\textbf{Section anchor IDs} (\verb|#what|, \verb|#when|, \verb|#how|, \verb|#cases|) match the navigation in \texttt{Header.astro}. These are stable URLs --- linking deep into a section from outside (e.g. a tweet) is a primary user journey.
+
+\textbf{Code examples} are passed as data arrays at the top of the frontmatter (\texttt{psModelCode}, \texttt{balanceCode}, \texttt{outcomeCode}) and rendered by \texttt{<CodeTabs>}. Keeping them in the frontmatter rather than inline keeps the JSX-equivalent template readable; Shiki syntax highlighting happens at build time in Astro's markdown pipeline.
+
+\subsection{\texttt{dag.astro} --- the interactive DAG}
+
+The DAG page uses Cytoscape.js loaded from \texttt{unpkg.com} via a \texttt{<script is:inline>} tag. The graph data is computed in the frontmatter and passed into the client script via Astro's \texttt{define:vars} mechanism --- this serialises the JavaScript object into the inline script as a JSON literal at build time.
+
+\begin{lstlisting}[language=JavaScript,caption={\texttt{dag.astro} --- node styling by role}]
+{
+  selector: "node",
+  style: {
+    "shape": "round-rectangle",
+    "label": "data(label)",
+    "text-wrap": "wrap",
+    "background-color": (e) => roleColors[e.data("role")].bg,
+    "border-color":     (e) => roleColors[e.data("role")].border,
+    "color":            (e) => roleColors[e.data("role")].text,
+    ...
+  },
+}
+\end{lstlisting}
+
+The styling is data-driven: each node carries a \texttt{role} attribute (\emph{exposure}, \emph{outcome}, \emph{confounder}, \emph{mediator}, \emph{collider}, \emph{unobserved}), and the Cytoscape style functions look up colour from a single \texttt{roleColors} dictionary. Changing the visual language is a one-line change.
+
+The \emph{Export DAGitty syntax} button serialises the in-memory graph back into DAGitty's plain-text DAG syntax, which can be pasted into \href{https://www.dagitty.net}{dagitty.net} for formal d-separation analysis. This bridge keeps the site lightweight (no full DAGitty engine in the browser) while still letting users hand off to the proper tool when they need it.
+
+\subsection{\texttt{tool.astro} --- the covariate-screening flow}
+
+The tool is the most stateful page on the site. The state is held in a single plain object:
+
+\begin{lstlisting}[language=JavaScript,caption={\texttt{tool.astro} --- single state object}]
+const state = {
+  locked:   false,    // context (exposure/outcome) confirmed?
+  current:  "",       // variable currently being screened
+  path:     [],       // breadcrumb of step answers so far
+  results:  [],       // finalised classifications
+  stepIdx:  0,
+  severity: false,    // sticky flag from the severity step
+};
+\end{lstlisting}
+
+The six decision steps are described as data (\texttt{const steps = [...]} in the frontmatter). Each step has \texttt{onYes} and \texttt{onNo} actions that are either:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item the literal string \texttt{"next"} (advance one step), or
+  \item an object \texttt{\{ badge, title, body \}} (finalise this variable with the given classification), or
+  \item an object \texttt{\{ setFlag, then \}} (set a sticky flag, then advance), or
+  \item an object \texttt{\{ branchOnFlag, ifFlag, else \}} (branch on the sticky flag set earlier).
+\end{itemize}
+
+This data-driven design means the decision flow can be edited in one place without touching the rendering or interaction code. The \texttt{handle(action, answer)} function (around line 220 in the source) is a small interpreter for that mini-DSL.
+
+\textbf{Copy methods paragraph.} The \emph{Copy methods paragraph} button concatenates the user's classification results into a paragraph suitable for the Methods section of a manuscript. The intent is that running through the tool produces both a justified covariate list and a citable narrative.
+
+\subsection{\texttt{code.astro} --- the self-referential dashboard}
+
+The code page is unique: it imports \texttt{scanSource} from \texttt{src/lib/scanSource.ts} and runs it during Astro's build, embedding the resulting dependency graph directly in the page. There is no separate JSON file to keep in sync --- the data is recomputed on every \texttt{npm run build}.
+
+The KPI strip at the top reports four totals (files, lines, edges, bytes). The graph beneath uses Cytoscape's \texttt{cose-bilkent} layout, a force-directed algorithm that produces compact, readable graphs for the small file counts the site has.
+
+Clicking a node calls a handler that dims every other node and shows that node's import list in the right rail. Clicking empty space restores the unfocused view.
+
+\section{The source scanner --- \texttt{src/lib/scanSource.ts}}
+
+This is the only piece of build-time logic worth annotating line by line.
+
+\begin{lstlisting}[language=JavaScript,caption={\texttt{scanSource.ts} --- the AST-free import scanner}]
+const importRe =
+  /(?:^|\n)\s*import\s+(?:[^"']*?from\s+)?["']([^"']+)["']
+   |require\(["']([^"']+)["']\)/g;
+
+export function scanSource() {
+  const files = walk(SRC).filter(
+    (f) => EXTS.has(f.slice(f.lastIndexOf("."))));
+  const nodes = files.map((f) => {
+    const content = readFileSync(f, "utf8");
+    const imports = [];
+    let m;
+    while ((m = importRe.exec(content)))
+      imports.push(m[1] ?? m[2]);
+    return { id: rel, path: rel, lines: ..., imports, ... };
+  });
+  // resolve relative imports into existing file IDs
+  const edges = [];
+  for (const n of nodes) {
+    for (const spec of n.imports) {
+      if (!spec.startsWith(".")) continue;       /* skip pkgs */
+      const candidates = [base, base+".astro", ...];
+      for (const c of candidates) {
+        if (idSet.has(rel)) { edges.push(...); break; }
+      }
+    }
+  }
+  return { nodes, edges };
+}
+\end{lstlisting}
+
+\textbf{Why a regex, not a real parser.} The codebase is small and homogeneous; running TypeScript's compiler API or Babel just to extract import strings would be heavy. The regex matches both ES \texttt{import} statements and CommonJS \texttt{require()} calls. Astro files use ES imports exclusively, so this is sufficient.
+
+\textbf{Why only relative imports.} Bare specifiers (\texttt{react}, \texttt{cytoscape}, etc.) point to \texttt{node\_modules} and are not part of the project's own architecture --- they appear in the import list of each node but do not become graph edges. This keeps the graph focused on \emph{our} code, not the world's.
+
+\textbf{Resolution by extension fallback.} The resolver tries the path as written, then appends \texttt{.astro}, \texttt{.ts}, \texttt{.tsx}, \texttt{.js}, \texttt{.mjs}, \texttt{.jsx}, \texttt{.css}, and finally \texttt{index.*} variants. The first matching file in \texttt{idSet} wins. This emulates Node + Astro's resolution order without invoking either resolver.
+
+\section{Build \& deploy}
+
+\subsection{Local}
+\begin{verbatim}
+npm install
+npm run dev        # http://localhost:4321/causalmesina
+npm run build      # outputs ./dist
+npm run preview    # serves ./dist locally
+npm run pdf        # rebuilds this document
+\end{verbatim}
+
+\subsection{GitHub Pages}
+
+The repository ships a workflow file at \texttt{.github/workflows/deploy.yml} that triggers on push to \texttt{main}. It installs Node 20, runs \texttt{npm ci} and \texttt{npm run build}, then publishes \texttt{dist/} via the official \texttt{actions/deploy-pages} action. The first time it runs the repository's \emph{Settings} $\rightarrow$ \emph{Pages} source must be set to \emph{GitHub Actions}.
+
+\section{Extending the site}
+
+\subsubsection*{Add a new case study}
+Open \texttt{src/pages/index.astro} and locate the \verb|<section id="cases">| block. Each case is an \texttt{<h3>} followed by 2--3 paragraphs. Keep the structure: setting, the methodological question, what to look for as a reviewer.
+
+\subsubsection*{Change the DAG}
+Edit the \texttt{dag} constant in \texttt{src/pages/dag.astro}. Add nodes with \texttt{id}, \texttt{label}, \texttt{role}, \texttt{x}, \texttt{y}; add edges as \texttt{\{ s, t \}}. The variable-roles sidebar is a separate \texttt{variables} array --- keep the two in sync.
+
+\subsubsection*{Add a screening step}
+Append to the \texttt{steps} array in \texttt{src/pages/tool.astro}. The \texttt{onYes} / \texttt{onNo} values use the four-variant mini-DSL described in \textsection 5.3.
+
+\subsubsection*{Add a language to the code-tabs blocks}
+The \texttt{psModelCode}, \texttt{balanceCode}, \texttt{outcomeCode} arrays in \texttt{index.astro} accept any number of tab objects. The \texttt{lang} field becomes a CSS class on the \texttt{<code>} element; Shiki resolves it against its highlighter registry.
+
+\section*{Colophon}
+
+This document is written in LaTeX, typeset with \texttt{lmodern}, and compiled with \texttt{pdflatex}. Code listings use the \texttt{listings} package with a custom \texttt{cmcode} style matching the site's typography. The accompanying website is built with Astro 5, Tailwind CSS 4, Cytoscape.js 3, and KaTeX, and is deployed on GitHub Pages.
+
+\end{document}

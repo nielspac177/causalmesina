@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+docs/architecture/*.aux
+docs/architecture/*.log
+docs/architecture/*.out
+docs/architecture/*.toc
+docs/architecture/*.fdb_latexmk
+docs/architecture/*.fls
+docs/architecture/*.synctex.gz
+public/callgraph.json

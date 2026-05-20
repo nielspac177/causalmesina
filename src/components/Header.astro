@@ -1,0 +1,37 @@
+---
+interface Props {
+  active?: string;
+}
+const { active = "" } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const nav = [
+  { href: `${base}/`, label: "Home", id: "home" },
+  { href: `${base}/#what`, label: "What", id: "what" },
+  { href: `${base}/#when`, label: "When", id: "when" },
+  { href: `${base}/#how`, label: "How", id: "how" },
+  { href: `${base}/#cases`, label: "Case studies", id: "cases" },
+  { href: `${base}/dag`, label: "DAG", id: "dag" },
+  { href: `${base}/tool`, label: "Tool", id: "tool" },
+  { href: `${base}/code`, label: "Code map", id: "code" },
+];
+---
+
+<header class="border-b border-[var(--color-line)] bg-[var(--color-cream)]/85 backdrop-blur sticky top-0 z-40">
+  <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-3 flex items-baseline justify-between gap-6">
+    <a href={`${base}/`} class="no-underline flex items-baseline gap-2 group">
+      <span class="font-serif text-xl font-semibold text-[var(--color-navy)]">causalmesina</span>
+      <span class="hidden md:inline text-[10px] uppercase tracking-[0.18em] text-[var(--color-faint)] group-hover:text-[var(--color-gold)] transition">propensity · causal · clinical</span>
+    </a>
+    <nav class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+      {nav.map((item) => (
+        <a
+          href={item.href}
+          class={`no-underline font-medium ${active === item.id ? "text-[var(--color-gold)]" : "text-[var(--color-slate)]"} hover:text-[var(--color-navy)] transition`}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+</header>

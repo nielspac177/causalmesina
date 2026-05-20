@@ -1,0 +1,39 @@
+---
+const year = new Date().getFullYear();
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<footer class="border-t border-[var(--color-line)] mt-24 bg-[var(--color-cream-deep)]/40">
+  <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10 grid md:grid-cols-3 gap-8 text-sm text-[var(--color-slate)]">
+    <div>
+      <div class="font-serif text-lg text-[var(--color-navy)] mb-1">causalmesina</div>
+      <p class="text-[var(--color-mute)] leading-relaxed">
+        A practical, neurosurgery-focused guide to propensity score matching and causal inference in observational research.
+      </p>
+    </div>
+    <div>
+      <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-2">Sections</div>
+      <ul class="space-y-1">
+        <li><a href={`${base}/#what`} class="no-underline hover:text-[var(--color-navy)]">What is a propensity score</a></li>
+        <li><a href={`${base}/#when`} class="no-underline hover:text-[var(--color-navy)]">When to use PSM</a></li>
+        <li><a href={`${base}/#how`} class="no-underline hover:text-[var(--color-navy)]">How to use PSM</a></li>
+        <li><a href={`${base}/#cases`} class="no-underline hover:text-[var(--color-navy)]">Neurosurgery case studies</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-2">Tools & references</div>
+      <ul class="space-y-1">
+        <li><a href={`${base}/dag`} class="no-underline hover:text-[var(--color-navy)]">Interactive DAG</a></li>
+        <li><a href={`${base}/tool`} class="no-underline hover:text-[var(--color-navy)]">Covariate screening tool</a></li>
+        <li><a href={`${base}/code`} class="no-underline hover:text-[var(--color-navy)]">Code map / call graph</a></li>
+        <li><a href={`${base}/references`} class="no-underline hover:text-[var(--color-navy)]">References</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-[var(--color-line)]">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-4 flex flex-col md:flex-row justify-between items-baseline gap-2 text-xs text-[var(--color-faint)]">
+      <div>© {year} Niels Pacheco. Released under the MIT License.</div>
+      <div>Educational use only. Not a substitute for biostatistical consultation.</div>
+    </div>
+  </div>
+</footer>

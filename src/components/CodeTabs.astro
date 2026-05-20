@@ -1,0 +1,56 @@
+---
+interface Tab {
+  label: string;
+  lang: string;
+  code: string;
+}
+interface Props {
+  tabs: Tab[];
+  id: string;
+  caption?: string;
+}
+const { tabs, id, caption } = Astro.props;
+---
+
+<figure class="my-6">
+  <div class="codetabs" data-codetabs={id}>
+    <div role="tablist" class="flex gap-1 border-b border-[var(--color-line)] px-1 bg-[var(--color-cream-deep)] rounded-t-md">
+      {tabs.map((t, i) => (
+        <button
+          role="tab"
+          data-tab={t.label}
+          data-active={i === 0 ? "true" : "false"}
+          class="px-3 py-2 text-xs font-medium tracking-wide uppercase data-[active=true]:text-[var(--color-navy)] data-[active=true]:border-b-2 data-[active=true]:border-[var(--color-gold)] data-[active=false]:text-[var(--color-mute)] hover:text-[var(--color-navy)] transition"
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+    <div class="bg-[#f8f6f0] border border-t-0 border-[var(--color-line)] rounded-b-md">
+      {tabs.map((t, i) => (
+        <pre
+          data-panel={t.label}
+          data-active={i === 0 ? "true" : "false"}
+          class="data-[active=false]:hidden m-0 rounded-t-none border-0 text-sm"
+        ><code class={`language-${t.lang}`}>{t.code}</code></pre>
+      ))}
+    </div>
+  </div>
+  {caption && <figcaption class="text-xs text-[var(--color-mute)] mt-2 italic">{caption}</figcaption>}
+</figure>
+
+<script>
+  document.querySelectorAll(".codetabs").forEach((root) => {
+    const tabs = root.querySelectorAll("[role=tab]");
+    const panels = root.querySelectorAll("[data-panel]");
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const label = tab.getAttribute("data-tab");
+        tabs.forEach((t) => t.setAttribute("data-active", t === tab ? "true" : "false"));
+        panels.forEach((p) =>
+          p.setAttribute("data-active", p.getAttribute("data-panel") === label ? "true" : "false")
+        );
+      });
+    });
+  });
+</script>

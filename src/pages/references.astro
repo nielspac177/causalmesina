@@ -1,0 +1,76 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const refs = [
+  {
+    section: "Foundational methodology",
+    items: [
+      { c: "Rosenbaum PR, Rubin DB.", t: "The central role of the propensity score in observational studies for causal effects.", v: "Biometrika 1983; 70(1):41–55." },
+      { c: "Rubin DB.", t: "Using propensity scores to help design observational studies: relating theory to practice.", v: "Health Serv Outcomes Res Methodol 2001; 2:169–88." },
+      { c: "Austin PC.", t: "An introduction to propensity score methods for reducing the effects of confounding in observational studies.", v: "Multivariate Behav Res 2011; 46:399–424." },
+      { c: "Austin PC.", t: "Balance diagnostics for comparing the distribution of baseline covariates between treatment groups in propensity-score matched samples.", v: "Stat Med 2009; 28:3083–107." },
+    ],
+  },
+  {
+    section: "Variable selection & DAGs",
+    items: [
+      { c: "Brookhart MA et al.", t: "Variable selection for propensity score models.", v: "Am J Epidemiol 2006; 163:1149–56." },
+      { c: "Myers JA et al.", t: "Effects of adjusting for instrumental variables on bias and precision of effect estimates.", v: "Am J Epidemiol 2011; 174:1213–22." },
+      { c: "Textor J, van der Zander B, Gilthorpe MS, Liskiewicz M, Ellison GTH.", t: "Robust causal inference using directed acyclic graphs: the R package 'dagitty'.", v: "Int J Epidemiol 2016; 45(6):1887–94." },
+    ],
+  },
+  {
+    section: "Weighting & alternatives to matching",
+    items: [
+      { c: "Robins JM, Hernán MA, Brumback B.", t: "Marginal structural models and causal inference in epidemiology.", v: "Epidemiology 2000; 11:550–60." },
+      { c: "Li F, Morgan KL, Zaslavsky AM.", t: "Balancing covariates via propensity score weighting.", v: "J Am Stat Assoc 2018; 113:390–400." },
+      { c: "Hernán MA, Robins JM.", t: "Using big data to emulate a target trial when a randomized trial is not available.", v: "Am J Epidemiol 2016; 183:758–64." },
+    ],
+  },
+  {
+    section: "Sensitivity to unmeasured confounding",
+    items: [
+      { c: "VanderWeele TJ, Ding P.", t: "Sensitivity analysis in observational research: introducing the E-value.", v: "Ann Intern Med 2017; 167:268–74." },
+      { c: "Rosenbaum PR.", t: "Observational studies (2nd ed.).", v: "Springer, 2002." },
+    ],
+  },
+  {
+    section: "Neurosurgical context",
+    items: [
+      { c: "Molyneux A et al. (ISAT collaborators).", t: "International Subarachnoid Aneurysm Trial.", v: "Lancet 2002; 360:1267–74." },
+      { c: "Becske T et al. (PUFS).", t: "Pipeline for Uncoilable or Failed Aneurysms.", v: "Radiology 2013; 267:858–68." },
+      { c: "Greving JP et al. (PHASES).", t: "Development of the PHASES score for prediction of rupture risk of unruptured intracranial aneurysms.", v: "Lancet Neurol 2014; 13:59–66." },
+      { c: "Backes D et al. (ELAPSS).", t: "ELAPSS score for prediction of risk of growth of unruptured intracranial aneurysms.", v: "Neurology 2017; 88:1600–6." },
+      { c: "Wiebers DO et al. (ISUIA Investigators).", t: "Unruptured intracranial aneurysms: natural history, clinical outcome, and risks of surgical and endovascular treatment.", v: "Lancet 2003; 362:103–10." },
+    ],
+  },
+];
+---
+
+<Layout active="references" title="References — causalmesina">
+  <section class="border-b border-[var(--color-line)]">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-14">
+      <span class="kicker">References</span>
+      <h1 class="font-serif text-4xl text-[var(--color-navy)] mt-2 mb-3">Selected references</h1>
+      <p class="text-lg text-[var(--color-slate)] max-w-[68ch] leading-relaxed">
+        Foundational papers on propensity score methodology and on the neurosurgical literature this guide draws on.
+      </p>
+    </div>
+  </section>
+  <section>
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10 prose-academic">
+      {refs.map((group) => (
+        <div class="mb-8">
+          <h2>{group.section}</h2>
+          <ol class="text-sm">
+            {group.items.map((it) => (
+              <li class="mb-2">
+                <span class="font-medium">{it.c}</span> {it.t} <em class="text-[var(--color-mute)]">{it.v}</em>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+  </section>
+</Layout>

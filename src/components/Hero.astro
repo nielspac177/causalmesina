@@ -1,0 +1,62 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<section class="border-b border-[var(--color-line)]">
+  <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 lg:py-24 grid lg:grid-cols-[1.5fr_1fr] gap-12 items-center">
+    <div>
+      <span class="kicker">A clinician's guide</span>
+      <span class="rule-line block"></span>
+      <h1 class="font-serif text-5xl lg:text-6xl leading-[0.98] text-[var(--color-navy)] font-semibold">
+        Propensity score matching <span class="text-[var(--color-gold)] italic">for neurosurgical research.</span>
+      </h1>
+      <p class="text-lg lg:text-xl mt-6 text-[var(--color-slate)] max-w-[60ch] leading-relaxed">
+        When randomization is not possible, propensity score methods can rescue causal inference from observational data — if used carefully. This guide is built for clinicians who need to read, write, or review such studies.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="#what" class="no-underline inline-block px-5 py-2.5 bg-[var(--color-navy)] text-white text-sm font-medium hover:bg-[var(--color-navy-soft)] transition rounded">
+          Start reading →
+        </a>
+        <a href={`${base}/tool`} class="no-underline inline-block px-5 py-2.5 border border-[var(--color-navy)] text-[var(--color-navy)] text-sm font-medium hover:bg-[var(--color-navy)] hover:text-white transition rounded">
+          Open covariate-screening tool
+        </a>
+        <a href={`${base}/dag`} class="no-underline inline-block px-5 py-2.5 text-[var(--color-slate)] text-sm font-medium hover:text-[var(--color-navy)] transition">
+          Explore the DAG →
+        </a>
+      </div>
+    </div>
+    <aside class="lg:border-l lg:border-[var(--color-line)] lg:pl-10">
+      <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-3">In this guide</div>
+      <ol class="space-y-3 text-sm">
+        <li class="flex gap-3">
+          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§1</span>
+          <div>
+            <a href="#what" class="no-underline text-[var(--color-navy)] font-medium">What is a propensity score?</a>
+            <div class="text-[var(--color-mute)] text-xs">Intuition, math, and the conditional-exchangeability assumption.</div>
+          </div>
+        </li>
+        <li class="flex gap-3">
+          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§2</span>
+          <div>
+            <a href="#when" class="no-underline text-[var(--color-navy)] font-medium">When to use PSM</a>
+            <div class="text-[var(--color-mute)] text-xs">PSM vs. regression, IPTW, IV, and randomization.</div>
+          </div>
+        </li>
+        <li class="flex gap-3">
+          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§3</span>
+          <div>
+            <a href="#how" class="no-underline text-[var(--color-navy)] font-medium">How to do it</a>
+            <div class="text-[var(--color-mute)] text-xs">A 7-step workflow with R, Python, Stata, SAS.</div>
+          </div>
+        </li>
+        <li class="flex gap-3">
+          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§4</span>
+          <div>
+            <a href="#cases" class="no-underline text-[var(--color-navy)] font-medium">Neurosurgery case studies</a>
+            <div class="text-[var(--color-mute)] text-xs">Clipping vs. coiling, flow diversion, UIA management.</div>
+          </div>
+        </li>
+      </ol>
+    </aside>
+  </div>
+</section>

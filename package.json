@@ -1,0 +1,33 @@
+{
+  "name": "causalmesina",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A clinician's guide to propensity score matching and causal inference, with neurosurgery case studies and an interactive covariate-screening tool.",
+  "author": "Niels Pacheco",
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "callgraph": "node scripts/build-callgraph.mjs",
+    "pdf": "cd docs/architecture && pdflatex -interaction=nonstopmode architecture.tex && pdflatex -interaction=nonstopmode architecture.tex"
+  },
+  "dependencies": {
+    "astro": "^5.0.0",
+    "@astrojs/mdx": "^4.0.0",
+    "@astrojs/sitemap": "^3.2.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "tailwindcss": "^4.0.0",
+    "katex": "^0.16.11",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "typescript": "^5.6.0",
+    "madge": "^8.0.0"
+  }
+}

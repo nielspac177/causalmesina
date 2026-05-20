@@ -1,0 +1,201 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { scanSource } from "../lib/scanSource";
+
+const graph = scanSource();
+
+const totals = {
+  files: graph.nodes.length,
+  lines: graph.nodes.reduce((a, n) => a + n.lines, 0),
+  bytes: graph.nodes.reduce((a, n) => a + n.bytes, 0),
+  edges: graph.edges.length,
+};
+
+const byCat = graph.nodes.reduce<Record<string, { count: number; lines: number }>>((acc, n) => {
+  acc[n.category] = acc[n.category] || { count: 0, lines: 0 };
+  acc[n.category].count += 1;
+  acc[n.category].lines += n.lines;
+  return acc;
+}, {});
+
+const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
+---
+
+<Layout active="code" title="Code map — causalmesina">
+  <section class="border-b border-[var(--color-line)]">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-14">
+      <span class="kicker">Tool 3</span>
+      <h1 class="font-serif text-4xl text-[var(--color-navy)] mt-2 mb-3">Code map &amp; call graph</h1>
+      <p class="text-lg text-[var(--color-slate)] max-w-[68ch] leading-relaxed">
+        A dashboard for this site's own source. The graph below is regenerated at every build by scanning <code>src/</code>, parsing import statements, and rendering the dependency structure. Click any node to highlight its neighbourhood.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10">
+      <!-- KPI strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="card">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Source files</div>
+          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.files}</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Lines of code</div>
+          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.lines.toLocaleString()}</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Import edges</div>
+          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.edges}</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Source size</div>
+          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{(totals.bytes / 1024).toFixed(1)}<span class="text-base text-[var(--color-mute)] ml-1">KB</span></div>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-[2fr_1fr] gap-6 items-start">
+        <div class="card p-0 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-[var(--color-line)] bg-[var(--color-cream-deep)]">
+            <div class="flex gap-3 text-xs">
+              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#1B365D"></span> Page</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#B8860B"></span> Layout</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#5C7C5A"></span> Component</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#B85C38"></span> Style</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#475569"></span> Lib</span>
+            </div>
+            <div class="flex gap-2">
+              <button id="cy-fit" class="text-xs px-2.5 py-1 rounded border border-[var(--color-line-strong)] hover:bg-white">Fit</button>
+              <button id="cy-layout" class="text-xs px-2.5 py-1 rounded border border-[var(--color-line-strong)] hover:bg-white">Re-layout</button>
+            </div>
+          </div>
+          <div id="cy-code" style="height: 620px; background: #fcfaf5;"></div>
+        </div>
+
+        <aside>
+          <div class="card">
+            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">By category</div>
+            <ul class="space-y-2 text-sm">
+              {Object.entries(byCat).sort((a, b) => b[1].lines - a[1].lines).map(([cat, v]) => (
+                <li class="flex justify-between border-b border-[var(--color-line)] pb-2 last:border-0">
+                  <span class="capitalize">{cat}</span>
+                  <span class="text-[var(--color-mute)] text-xs">{v.count} files · {v.lines} lines</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="card mt-4">
+            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Largest files</div>
+            <ul class="space-y-1 text-xs">
+              {sortedFiles.slice(0, 10).map((f) => (
+                <li class="flex justify-between gap-2">
+                  <span class="font-mono truncate" title={f.path}>{f.path}</span>
+                  <span class="text-[var(--color-mute)] whitespace-nowrap">{f.lines}L</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="card mt-4" id="node-detail">
+            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Selected node</div>
+            <p class="text-sm text-[var(--color-mute)] italic">Click a node in the graph to inspect.</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="card mt-8 p-0 overflow-hidden">
+        <table class="table-academic">
+          <thead><tr><th>File</th><th>Category</th><th>Lines</th><th>Bytes</th><th>Imports</th></tr></thead>
+          <tbody>
+            {sortedFiles.map((f) => (
+              <tr>
+                <td class="font-mono text-xs">{f.path}</td>
+                <td><span class="badge badge-include capitalize">{f.category}</span></td>
+                <td>{f.lines}</td>
+                <td>{f.bytes}</td>
+                <td class="text-xs text-[var(--color-mute)]">{f.imports.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline define:vars={{ graph }} src="https://unpkg.com/cytoscape@3.30.1/dist/cytoscape.min.js"></script>
+  <script is:inline define:vars={{ graph }} src="https://unpkg.com/cytoscape-cose-bilkent@4.1.0/cytoscape-cose-bilkent.js"></script>
+  <script is:inline define:vars={{ graph }}>
+    const palette = {
+      page: "#1B365D", layout: "#B8860B", component: "#5C7C5A",
+      style: "#B85C38", lib: "#475569", other: "#9AA6B8",
+    };
+
+    const elements = [
+      ...graph.nodes.map((n) => ({
+        data: { id: n.id, label: n.path.split("/").pop(), category: n.category, lines: n.lines, path: n.path, imports: n.imports },
+      })),
+      ...graph.edges.map((e, i) => ({ data: { id: `e${i}`, source: e.source, target: e.target } })),
+    ];
+
+    const cy = cytoscape({
+      container: document.getElementById("cy-code"),
+      elements,
+      style: [
+        {
+          selector: "node",
+          style: {
+            shape: "round-rectangle",
+            label: "data(label)",
+            "text-valign": "center",
+            "text-halign": "center",
+            "font-family": "Inter, sans-serif",
+            "font-size": 10,
+            "font-weight": 500,
+            "color": "#fff",
+            "padding": 6,
+            "width": (e) => Math.max(60, Math.min(160, e.data("label").length * 6 + 10)),
+            "height": 26,
+            "background-color": (e) => palette[e.data("category")] || palette.other,
+            "border-width": 1,
+            "border-color": "#0B1F3A",
+            "border-opacity": 0.25,
+          },
+        },
+        { selector: "edge", style: {
+            width: 1.1, "line-color": "#9AA6B8",
+            "target-arrow-color": "#9AA6B8", "target-arrow-shape": "triangle",
+            "arrow-scale": 0.8, "curve-style": "bezier",
+        }},
+        { selector: ".dim", style: { opacity: 0.12 } },
+        { selector: ".focus", style: { "border-color": "#B8860B", "border-width": 3 } },
+      ],
+      layout: { name: "cose-bilkent", animate: false, nodeDimensionsIncludeLabels: true, randomize: false, idealEdgeLength: 110, nodeRepulsion: 8500 },
+      wheelSensitivity: 0.2,
+    });
+
+    const detail = document.getElementById("node-detail");
+
+    cy.on("tap", "node", (evt) => {
+      const n = evt.target;
+      cy.elements().addClass("dim");
+      const nbhd = n.closedNeighborhood();
+      nbhd.removeClass("dim");
+      n.addClass("focus");
+      const d = n.data();
+      detail.innerHTML = `
+        <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Selected node</div>
+        <div class="font-mono text-sm text-[var(--color-navy)] mb-1">${d.path}</div>
+        <div class="text-xs text-[var(--color-mute)] mb-2">${d.category} · ${d.lines} lines</div>
+        <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mt-3 mb-1">Imports (${d.imports.length})</div>
+        <ul class="text-xs space-y-0.5">${d.imports.map((i) => `<li class="font-mono text-[var(--color-slate)]">${i}</li>`).join("") || '<li class="italic text-[var(--color-mute)]">none</li>'}</ul>
+      `;
+    });
+    cy.on("tap", (e) => {
+      if (e.target === cy) { cy.elements().removeClass("dim focus"); }
+    });
+
+    document.getElementById("cy-fit").onclick = () => cy.fit(undefined, 30);
+    document.getElementById("cy-layout").onclick = () => cy.layout({ name: "cose-bilkent", animate: true, idealEdgeLength: 110 }).run();
+  </script>
+</Layout>

@@ -1,0 +1,336 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const steps = [
+  {
+    id: "baseline",
+    title: "Baseline check",
+    question: "Is this variable measured before treatment assignment, reflecting status established at the time of decision?",
+    help:    "Variables defined using post-treatment information, or arising only after treatment initiation, must not enter the propensity score model.",
+    onYes:   "next",
+    onNo:    { badge: "exclude", title: "Do not include in PS model",
+               body:  "This variable failed the pre-treatment requirement. Post-treatment variables introduce mediator or collider bias and must be excluded." },
+  },
+  {
+    id: "mediator",
+    title: "Mediator check",
+    question: "Is the variable part of the mechanism through which treatment affects the outcome?",
+    help:    "A mediator lies on the causal pathway Treatment → Mediator → Outcome. Adjusting on it removes part of the effect you are trying to estimate.",
+    onYes:   { badge: "exclude", title: "Do not include in PS model",
+               body:  "Consistent with mediation. A variable on the treatment → outcome pathway should not enter the PS model." },
+    onNo:    "next",
+  },
+  {
+    id: "collider",
+    title: "Collider check",
+    question: "Is the variable shaped by both treatment selection and downstream clinical events (e.g. it depends on both how patients were treated and how they did)?",
+    help:    "Conditioning on a common effect of treatment and outcome induces a spurious association — the classic 'M-bias' / collider stratification.",
+    onYes:   { badge: "exclude", title: "Do not include in PS model",
+               body:  "Adjusting on this variable will distort the treatment–outcome relationship. Drop it." },
+    onNo:    "next",
+  },
+  {
+    id: "exposureOnly",
+    title: "Exposure-only (instrument-like) check",
+    question: "Does this variable influence treatment selection but has no plausible independent relationship to the outcome?",
+    help:    "Near-instruments amplify residual confounding bias. Brookhart (2006) and Myers (2011) show including them can worsen estimates.",
+    onYes:   { badge: "exclude", title: "Do not include in PS model",
+               body:  "Treatment-only predictors should generally be excluded; they amplify bias rather than reduce it." },
+    onNo:    "next",
+  },
+  {
+    id: "severity",
+    title: "Severity / indication-proxy check",
+    question: "Is this variable a proxy for baseline disease severity, anatomical complexity, or other prognostic indication?",
+    help:    "Severity proxies are usually strong outcome predictors and often drive the treatment decision. Strong consideration for inclusion.",
+    onYes:   { setFlag: true, then: "next" },
+    onNo:    { setFlag: false, then: "next" },
+  },
+  {
+    id: "structural",
+    title: "Structural confounding check",
+    question: "Does the variable plausibly influence both treatment selection AND outcome through paths independent of the treatment?",
+    help:    "If yes, this is a structural confounder — exactly the kind of variable PSM is designed to handle.",
+    onYes:   { badge: "include", title: "Include in PS model",
+               body:  "Consistent with a structural confounder under the current exposure–outcome framing." },
+    onNo:    { branchOnFlag: true,
+               ifFlag: { badge: "caution", title: "Use caution — strong clinical justification needed",
+                         body: "Severity proxy without a clear confounding role. Consider inclusion only with explicit rationale; report sensitivity." },
+               else:   { badge: "caution", title: "Not clearly prioritised — use clinical judgement",
+                         body: "Did not trigger any exclusion, but is not clearly a confounder either. Defer to clinical reasoning and pre-specify your decision." } },
+  },
+];
+---
+
+<Layout active="tool" title="Covariate screening tool — causalmesina">
+  <section class="border-b border-[var(--color-line)]">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-14">
+      <span class="kicker">Tool 2</span>
+      <h1 class="font-serif text-4xl text-[var(--color-navy)] mt-2 mb-3">Covariate screening tool</h1>
+      <p class="text-lg text-[var(--color-slate)] max-w-[68ch] leading-relaxed">
+        Screen each candidate variable through a six-step decision flow. The tool keeps a running summary you can copy into your manuscript's methods section.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10 grid lg:grid-cols-[1.7fr_1fr] gap-8 items-start">
+
+      <!-- Main column -->
+      <div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Step 1 — Study context</div>
+          <div class="grid md:grid-cols-2 gap-4">
+            <label class="block">
+              <span class="text-sm font-medium text-[var(--color-ink)] block mb-1.5">Exposure / treatment</span>
+              <input id="exposureInput" type="text" placeholder="e.g. Coiling vs clipping"
+                     class="w-full px-3.5 py-2.5 border border-[var(--color-line)] bg-[var(--color-paper)] rounded text-sm focus:outline-none focus:border-[var(--color-navy)] focus:ring-2 focus:ring-[var(--color-navy)]/15" />
+            </label>
+            <label class="block">
+              <span class="text-sm font-medium text-[var(--color-ink)] block mb-1.5">Primary outcome</span>
+              <input id="outcomeInput" type="text" placeholder="e.g. 90-day mRS"
+                     class="w-full px-3.5 py-2.5 border border-[var(--color-line)] bg-[var(--color-paper)] rounded text-sm focus:outline-none focus:border-[var(--color-navy)] focus:ring-2 focus:ring-[var(--color-navy)]/15" />
+            </label>
+          </div>
+          <div class="mt-4 flex items-center gap-3">
+            <button id="lockContextBtn" class="px-4 py-2 bg-[var(--color-navy)] text-white text-sm font-medium rounded hover:bg-[var(--color-navy-soft)] transition">
+              Lock study context
+            </button>
+            <span id="contextStatus" class="hidden text-sm text-[var(--color-sage)] flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full bg-[var(--color-sage)]"></span>
+              Locked
+            </span>
+          </div>
+        </div>
+
+        <div class="card mt-6">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Step 2 — Screen a candidate variable</div>
+          <div id="variableEntry">
+            <label class="block">
+              <span class="text-sm font-medium text-[var(--color-ink)] block mb-1.5">Candidate variable name</span>
+              <input id="variableInput" type="text" placeholder="e.g. Aneurysm size"
+                     class="w-full px-3.5 py-2.5 border border-[var(--color-line)] bg-[var(--color-paper)] rounded text-sm focus:outline-none focus:border-[var(--color-navy)] focus:ring-2 focus:ring-[var(--color-navy)]/15" />
+            </label>
+            <button id="beginScreenBtn" class="mt-4 px-4 py-2 bg-[var(--color-navy)] text-white text-sm font-medium rounded hover:bg-[var(--color-navy-soft)] transition">
+              Begin screening →
+            </button>
+          </div>
+
+          <div id="screeningFlow" class="hidden mt-2">
+            <div class="flex justify-between text-xs text-[var(--color-mute)] uppercase tracking-[0.12em] pb-3 border-b border-[var(--color-line)]">
+              <span>Variable: <span id="flowVar" class="font-medium text-[var(--color-navy)] normal-case tracking-normal"></span></span>
+              <span>Step <span id="flowStep">1</span> / 6</span>
+            </div>
+            <div class="mt-4">
+              <h3 id="stepTitle" class="font-serif text-xl text-[var(--color-navy)] mb-2"></h3>
+              <p id="stepQuestion" class="text-base text-[var(--color-ink)] mb-2 leading-relaxed"></p>
+              <p id="stepHelp" class="text-sm text-[var(--color-mute)] mb-5 leading-relaxed"></p>
+              <div class="flex gap-3">
+                <button id="yesBtn" class="px-5 py-2 bg-[var(--color-navy)] text-white text-sm font-medium rounded hover:bg-[var(--color-navy-soft)] transition">Yes</button>
+                <button id="noBtn" class="px-5 py-2 border border-[var(--color-line-strong)] text-[var(--color-ink)] text-sm font-medium rounded hover:bg-[var(--color-cream-deep)] transition">No</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="resultCard" class="hidden mt-4 p-4 rounded border"></div>
+        </div>
+
+        <div id="summarySection" class="card mt-6 hidden">
+          <div class="flex items-baseline justify-between mb-3">
+            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold">Session summary</div>
+            <button id="copyMethodsBtn" class="text-xs underline text-[var(--color-navy)] hover:text-[var(--color-navy-soft)]">Copy methods paragraph</button>
+          </div>
+          <table class="table-academic">
+            <thead><tr><th>Variable</th><th>Decision</th><th>Reasoning</th></tr></thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Side column -->
+      <aside class="lg:sticky lg:top-24">
+        <div class="card-warm">
+          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-3">Live state</div>
+          <dl class="space-y-3 text-sm">
+            <div><dt class="text-[var(--color-mute)]">Exposure</dt><dd id="liveExposure" class="font-medium text-[var(--color-ink)]">—</dd></div>
+            <div><dt class="text-[var(--color-mute)]">Outcome</dt><dd id="liveOutcome" class="font-medium text-[var(--color-ink)]">—</dd></div>
+            <div><dt class="text-[var(--color-mute)]">Current variable</dt><dd id="liveVariable" class="font-medium text-[var(--color-ink)]">—</dd></div>
+            <div class="pt-3 border-t border-[var(--color-line)] flex items-baseline gap-2">
+              <span id="liveCount" class="font-serif text-3xl text-[var(--color-navy)]">0</span>
+              <span class="text-[var(--color-mute)] text-xs">variables screened</span>
+            </div>
+          </dl>
+          <div class="mt-4 space-y-2">
+            <button id="showSummaryBtn" class="w-full px-3 py-2 border border-[var(--color-line-strong)] text-sm rounded hover:bg-white">Show summary</button>
+            <button id="resetSessionBtn" class="w-full px-3 py-2 border border-[var(--color-sienna)] text-[var(--color-sienna)] text-sm rounded hover:bg-[var(--color-sienna-soft)]">Reset session</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <script is:inline define:vars={{ steps }}>
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      exposure: $("exposureInput"), outcome: $("outcomeInput"), variable: $("variableInput"),
+      lockBtn: $("lockContextBtn"), beginBtn: $("beginScreenBtn"),
+      showBtn: $("showSummaryBtn"), resetBtn: $("resetSessionBtn"),
+      contextStatus: $("contextStatus"),
+      varEntry: $("variableEntry"), flow: $("screeningFlow"), result: $("resultCard"),
+      summary: $("summarySection"), summaryBody: $("summaryBody"),
+      flowVar: $("flowVar"), flowStep: $("flowStep"),
+      title: $("stepTitle"), question: $("stepQuestion"), help: $("stepHelp"),
+      yes: $("yesBtn"), no: $("noBtn"),
+      liveExp: $("liveExposure"), liveOut: $("liveOutcome"), liveVar: $("liveVariable"), liveCnt: $("liveCount"),
+      copyBtn: $("copyMethodsBtn"),
+    };
+
+    const state = { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false };
+
+    function syncLive() {
+      els.liveExp.textContent = els.exposure.value.trim() || "—";
+      els.liveOut.textContent = els.outcome.value.trim() || "—";
+      els.liveVar.textContent = state.current || els.variable.value.trim() || "—";
+      els.liveCnt.textContent = String(state.results.length);
+    }
+    [els.exposure, els.outcome, els.variable].forEach((e) => e.addEventListener("input", syncLive));
+
+    els.lockBtn.addEventListener("click", () => {
+      if (!els.exposure.value.trim() || !els.outcome.value.trim()) {
+        alert("Enter exposure and outcome before locking."); return;
+      }
+      state.locked = true;
+      els.exposure.disabled = true; els.outcome.disabled = true;
+      els.lockBtn.disabled = true; els.lockBtn.textContent = "Context locked";
+      els.contextStatus.classList.remove("hidden");
+    });
+
+    function beginScreen() {
+      if (!state.locked) { alert("Lock the study context first."); return; }
+      const v = els.variable.value.trim();
+      if (!v) { alert("Enter a variable name."); return; }
+      state.current = v; state.path = []; state.severity = false;
+      els.varEntry.classList.add("hidden");
+      els.flow.classList.remove("hidden");
+      els.result.classList.add("hidden");
+      gotoStep(0);
+    }
+    els.beginBtn.addEventListener("click", beginScreen);
+
+    function gotoStep(i) {
+      state.stepIdx = i;
+      const s = steps[i];
+      els.flowVar.textContent = state.current;
+      els.flowStep.textContent = String(i + 1);
+      els.title.textContent = s.title;
+      els.question.textContent = s.question;
+      els.help.textContent = s.help;
+      els.yes.onclick = () => handle(s.onYes, "yes");
+      els.no.onclick  = () => handle(s.onNo,  "no");
+      syncLive();
+    }
+
+    function handle(action, answer) {
+      state.path.push(`Step ${state.stepIdx + 1} (${steps[state.stepIdx].title}): ${answer.toUpperCase()}`);
+      if (action === "next") { gotoStep(state.stepIdx + 1); return; }
+      if (typeof action === "object" && "setFlag" in action) {
+        state.severity = action.setFlag;
+        if (action.then === "next") { gotoStep(state.stepIdx + 1); return; }
+      }
+      if (typeof action === "object" && action.branchOnFlag) {
+        finalise(state.severity ? action.ifFlag : action.else); return;
+      }
+      if (typeof action === "object" && "badge" in action) {
+        finalise(action); return;
+      }
+    }
+
+    function finalise({ badge, title, body }) {
+      state.results.push({ variable: state.current, badge, title, body, path: [...state.path] });
+      els.flow.classList.add("hidden");
+      els.result.className = "mt-4 p-4 rounded border";
+      const palette = {
+        include: { bg: "var(--color-sage-soft)",  bd: "#5C7C5A", c: "#2d4329" },
+        exclude: { bg: "var(--color-sienna-soft)", bd: "#B85C38", c: "#6c2d12" },
+        caution: { bg: "var(--color-gold-soft)",   bd: "#B8860B", c: "#6d4d05" },
+      }[badge];
+      els.result.style.background = palette.bg;
+      els.result.style.borderColor = palette.bd;
+      els.result.classList.remove("hidden");
+      els.result.innerHTML = `
+        <div class="text-xs uppercase tracking-[0.12em] font-semibold" style="color:${palette.c}">Recommendation</div>
+        <h3 class="font-serif text-xl mt-1 mb-2" style="color:${palette.c}">${title}</h3>
+        <p class="text-sm" style="color:${palette.c}">${body}</p>
+        <details class="mt-3 text-sm" style="color:${palette.c}">
+          <summary class="cursor-pointer">Reasoning path</summary>
+          <ul class="mt-2 pl-5 list-disc">${state.path.map((p) => `<li>${p}</li>`).join("")}</ul>
+        </details>
+        <div class="mt-4 flex gap-2">
+          <button id="nextVarBtn" class="px-4 py-2 bg-[var(--color-navy)] text-white text-sm rounded">Screen another variable</button>
+          <button id="viewSumBtn" class="px-4 py-2 border border-[var(--color-line-strong)] text-sm rounded">View summary</button>
+        </div>
+      `;
+      document.getElementById("nextVarBtn").onclick = () => {
+        state.current = ""; els.variable.value = "";
+        els.varEntry.classList.remove("hidden"); els.result.classList.add("hidden");
+        syncLive();
+      };
+      document.getElementById("viewSumBtn").onclick = renderSummary;
+      syncLive();
+    }
+
+    function badgeHtml(b, label) {
+      const cls = { include: "badge-include", exclude: "badge-exclude", caution: "badge-caution" }[b];
+      return `<span class="badge ${cls}">${label}</span>`;
+    }
+
+    function renderSummary() {
+      els.summary.classList.remove("hidden");
+      if (state.results.length === 0) {
+        els.summaryBody.innerHTML = `<tr><td colspan="3" class="text-[var(--color-mute)]">No variables screened yet.</td></tr>`;
+        return;
+      }
+      els.summaryBody.innerHTML = state.results.map((r) => `
+        <tr>
+          <td><strong>${r.variable}</strong></td>
+          <td>${badgeHtml(r.badge, r.title.split("—")[0].trim())}</td>
+          <td>${r.body}</td>
+        </tr>`).join("");
+    }
+    els.showBtn.addEventListener("click", renderSummary);
+
+    els.copyBtn?.addEventListener("click", async () => {
+      const exposure = els.exposure.value.trim() || "[exposure]";
+      const outcome  = els.outcome.value.trim()  || "[outcome]";
+      const include  = state.results.filter((r) => r.badge === "include").map((r) => r.variable);
+      const exclude  = state.results.filter((r) => r.badge === "exclude").map((r) => r.variable);
+      const caution  = state.results.filter((r) => r.badge === "caution").map((r) => r.variable);
+      const para =
+`We estimated a propensity score for ${exposure} on the outcome of ${outcome} using logistic regression. ` +
+`The following pre-treatment covariates were included in the model based on a priori clinical reasoning and a structured screening protocol: ${include.join(", ") || "[none]"}. ` +
+`The following variables were screened and excluded because they were post-treatment, mediators, colliders, or instrument-like predictors: ${exclude.join(", ") || "[none]"}. ` +
+`Variables flagged for caution and considered with explicit clinical rationale: ${caution.join(", ") || "[none]"}.`;
+      try {
+        await navigator.clipboard.writeText(para);
+        els.copyBtn.textContent = "Copied ✓";
+        setTimeout(() => (els.copyBtn.textContent = "Copy methods paragraph"), 2000);
+      } catch { alert(para); }
+    });
+
+    els.resetBtn.addEventListener("click", () => {
+      if (!confirm("Reset the whole session?")) return;
+      Object.assign(state, { locked: false, current: "", path: [], results: [], stepIdx: 0, severity: false });
+      els.exposure.disabled = false; els.outcome.disabled = false;
+      els.exposure.value = ""; els.outcome.value = ""; els.variable.value = "";
+      els.lockBtn.disabled = false; els.lockBtn.textContent = "Lock study context";
+      els.contextStatus.classList.add("hidden");
+      els.varEntry.classList.remove("hidden");
+      els.flow.classList.add("hidden"); els.result.classList.add("hidden");
+      els.summary.classList.add("hidden");
+      els.summaryBody.innerHTML = "";
+      syncLive();
+    });
+
+    syncLive();
+  </script>
+</Layout>
