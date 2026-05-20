@@ -492,3 +492,86 @@
 
 /* KaTeX — bring its serif slightly closer to our body */
 .katex { font-size: 1.02em; }
+
+/* ──────────────────────────────────────────────────────────────────
+   Responsive — tablet & phone
+   Breakpoints align with Tailwind: sm 640 · md 768 · lg 1024.
+   ────────────────────────────────────────────────────────────────── */
+
+/* Table overflow on narrow screens */
+.prose-academic table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 768px) {
+  .prose-academic table { display: table; overflow-x: visible; }
+}
+
+/* Coarse-pointer devices: no hover affordances; bigger touch targets */
+@media (hover: none) and (pointer: coarse) {
+  button, [role="tab"], .btn, a.btn,
+  input[type="text"], input[type="number"], input[type="email"], select, textarea {
+    min-height: 44px;
+  }
+  /* Don't bloat in-toolbar checkboxes */
+  input[type="checkbox"], input[type="radio"] { min-height: 0; }
+  .table-academic td, .table-academic th { padding: 0.85rem 0.7rem; }
+  .link-grow { background-size: 100% 1px !important; }
+}
+
+/* Phones: tighter type, smaller hero, shorter canvases */
+@media (max-width: 640px) {
+  :root, body { font-size: 15.5px; }
+  .prose-academic .lead { font-size: 1.15rem; }
+  .prose-academic .lead.dropcap::first-letter { font-size: 3.4em; padding-right: 0.45rem; }
+  .prose-academic h2 { font-size: 1.55rem; }
+  .prose-academic h3 { font-size: 1.2rem; }
+  .pull-quote { font-size: 1.2rem; padding: 1.1rem 0; }
+  .section-marker { font-size: 2.5rem; }
+  .card, .card-warm { padding: 1.1rem; }
+  .kpi { padding: 0.9rem; }
+  .kpi-value { font-size: 1.8rem; }
+
+  /* Horizontally scrollable primary nav */
+  header nav[aria-label="Primary"] {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 18px), transparent);
+  }
+  header nav[aria-label="Primary"]::-webkit-scrollbar { display: none; }
+  header nav[aria-label="Primary"] > a { white-space: nowrap; padding: 0.25rem 0; }
+
+  /* Hide the header tagline on the smallest screens */
+  header .group span:nth-child(2) { display: none !important; }
+
+  /* DAG editor — drop dividers, full-width input on its own row */
+  .dag-editor [data-role="canvas"] { height: 380px !important; }
+  .dag-editor .border-r { border-right: 0 !important; padding-right: 0 !important; }
+  .dag-editor input[data-role="new-name"] { width: 100% !important; }
+  .dag-editor [data-role="new-name"],
+  .dag-editor [data-role="new-role"],
+  .dag-editor [data-role="add-node"] { font-size: 13px; }
+
+  /* Hero — dial back heading and lead size on smallest screens */
+  h1.reveal { font-size: 2.3rem !important; line-height: 1 !important; }
+  .reveal .font-display.text-xl { font-size: 1.0625rem !important; }
+
+  /* Footer — single column */
+  footer .grid { grid-template-columns: 1fr !important; }
+}
+
+/* Tablet portrait */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .dag-editor [data-role="canvas"] { height: 480px !important; }
+  /* keep marginalia hidden on tablet portrait — already done via lg:block */
+}
+
+/* Tablet landscape & up: comfortable canvas */
+@media (min-width: 1024px) {
+  .dag-editor [data-role="canvas"] { height: 600px; }
+}
