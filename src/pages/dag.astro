@@ -62,10 +62,17 @@ const roleColors: Record<string, { bg: string; border: string; text: string }> =
 <Layout active="dag" title="Interactive DAG — causalmesina">
   <section class="border-b border-[var(--color-line)]">
     <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-14">
-      <span class="kicker">Tool 1</span>
-      <h1 class="font-serif text-4xl text-[var(--color-navy)] mt-2 mb-3">Interactive causal DAG</h1>
-      <p class="text-lg text-[var(--color-slate)] max-w-[68ch] leading-relaxed">
-        A causal DAG (directed acyclic graph) makes the assumptions of your study visible. Once a DAG is drawn, the question of which variables to include in the propensity model becomes a graphical question with a defined answer.
+      <div class="flex items-baseline gap-4 text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans border-b border-[var(--color-line)] pb-2 mb-6">
+        <span>Tool · i</span>
+        <span class="text-[var(--color-hairline)]">·</span>
+        <span>Causal diagram</span>
+        <span class="text-[var(--color-hairline)]">·</span>
+        <span class="text-[var(--color-gold-deep)]">DAGitty syntax export</span>
+      </div>
+      <span class="kicker">Companion · Interactive DAG</span>
+      <h1 class="font-display text-5xl text-[var(--color-navy)] mt-3 mb-4" style="font-variation-settings: 'opsz' 144, 'SOFT' 60, 'wght' 500;">Make the assumptions <span class="italic text-[var(--color-gold-deep)]">visible.</span></h1>
+      <p class="font-display text-xl text-[var(--color-ink)] max-w-[64ch] leading-relaxed" style="font-variation-settings: 'opsz' 36, 'SOFT' 80;">
+        A causal DAG makes your study's assumptions inspectable. Once drawn, the question of which variables to include in the propensity model becomes a graphical question with a defined answer.
       </p>
     </div>
   </section>

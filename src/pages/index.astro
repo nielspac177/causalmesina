@@ -2,14 +2,18 @@
 import Layout from "../layouts/Layout.astro";
 import Hero from "../components/Hero.astro";
 import CodeTabs from "../components/CodeTabs.astro";
+import Ornament from "../components/Ornament.astro";
+import MarginNote from "../components/MarginNote.astro";
+import Figure from "../components/Figure.astro";
+import FigurePropensity from "../components/FigurePropensity.astro";
+import FigureLovePlot from "../components/FigureLovePlot.astro";
+import FigureWorkflow from "../components/FigureWorkflow.astro";
+import FigureDecisionTree from "../components/FigureDecisionTree.astro";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const psModelCode = [
-  {
-    label: "R",
-    lang: "r",
-    code: `library(MatchIt)
+  { label: "R", lang: "r", code: `library(MatchIt)
 library(cobalt)
 
 # Outcome and treatment columns are not in the formula:
@@ -26,12 +30,8 @@ m.out <- matchit(
 )
 
 bal.tab(m.out, un = TRUE, m.threshold = 0.1)
-love.plot(m.out, thresholds = c(m = 0.1))`,
-  },
-  {
-    label: "Python",
-    lang: "python",
-    code: `import pandas as pd
+love.plot(m.out, thresholds = c(m = 0.1))` },
+  { label: "Python", lang: "python", code: `import pandas as pd
 from psmpy import PsmPy
 
 ps = PsmPy(
@@ -50,12 +50,8 @@ ps.plot_match(
     Title="Distribution of propensity scores before/after",
     Ylabel="N", Xlabel="propensity logit",
 )
-ps.effect_size_plot(title="Standardised mean differences")`,
-  },
-  {
-    label: "Stata",
-    lang: "stata",
-    code: `* Requires psmatch2 (Leuven & Sianesi)
+ps.effect_size_plot(title="Standardised mean differences")` },
+  { label: "Stata", lang: "stata", code: `* Requires psmatch2 (Leuven & Sianesi)
 ssc install psmatch2, replace
 
 psmatch2 treatment age sex hunt_hess size_mm i.location ///
@@ -65,12 +61,8 @@ psmatch2 treatment age sex hunt_hess size_mm i.location ///
 
 pstest age sex hunt_hess size_mm smoking hypertension, ///
     both graph
-psgraph`,
-  },
-  {
-    label: "SAS",
-    lang: "sas",
-    code: `proc psmatch data=study region=allobs;
+psgraph` },
+  { label: "SAS", lang: "sas", code: `proc psmatch data=study region=allobs;
    class treatment(treated='1') sex location;
    psmodel treatment(treated='1') = age sex hunt_hess size_mm
                                     location smoking hypertension;
@@ -78,15 +70,11 @@ psgraph`,
    assess lps var=(age sex hunt_hess size_mm smoking hypertension)
           / weight=none;
    output out(obs=match)=matched matchid=_matchid;
-run;`,
-  },
+run;` },
 ];
 
 const balanceCode = [
-  {
-    label: "R",
-    lang: "r",
-    code: `# Standardised mean differences before & after matching
+  { label: "R", lang: "r", code: `# Standardised mean differences before & after matching
 library(cobalt)
 bal.tab(m.out, un = TRUE, m.threshold = 0.1, v.threshold = 2)
 
@@ -97,14 +85,10 @@ love.plot(
   abs         = TRUE,
   var.order   = "unadjusted",
   shapes      = c("circle", "triangle"),
-  colors      = c("#B85C38", "#1B365D"),
+  colors      = c("#A85436", "#163A5F"),
   size        = 3.5
-)`,
-  },
-  {
-    label: "Python",
-    lang: "python",
-    code: `from psmpy.plotting import *
+)` },
+  { label: "Python", lang: "python", code: `from psmpy.plotting import *
 import numpy as np
 
 # SMD before/after
@@ -114,37 +98,25 @@ ps.effect_size_plot(save=False, title="SMD before vs. after matching")
 smd = ps.effect_size  # DataFrame
 poor = smd[smd["matched_smd"].abs() > 0.1]
 print(f"{len(poor)} covariates exceed |SMD| = 0.1 after matching:")
-print(poor)`,
-  },
-  {
-    label: "Stata",
-    lang: "stata",
-    code: `* pstest reports SMD before & after, % bias reduction
+print(poor)` },
+  { label: "Stata", lang: "stata", code: `* pstest reports SMD before & after, % bias reduction
 pstest age sex hunt_hess size_mm smoking hypertension, ///
     both graph
 
 * For variance ratios, use the Rubin (2001) B and R diagnostics
-psgraph`,
-  },
-  {
-    label: "SAS",
-    lang: "sas",
-    code: `proc psmatch data=study region=allobs;
+psgraph` },
+  { label: "SAS", lang: "sas", code: `proc psmatch data=study region=allobs;
    class treatment(treated='1') sex location;
    psmodel treatment(treated='1') = age sex hunt_hess size_mm
                                     location smoking hypertension;
    match method=greedy(k=1) caliper=0.2 stat=lps;
    assess lps var=(age sex hunt_hess size_mm smoking hypertension)
           / plots=(boxplot barchart cloudplot) stddiff;
-run;`,
-  },
+run;` },
 ];
 
 const outcomeCode = [
-  {
-    label: "R",
-    lang: "r",
-    code: `library(survival)
+  { label: "R", lang: "r", code: `library(survival)
 library(sandwich); library(lmtest)
 
 m.data <- match.data(m.out)
@@ -159,12 +131,8 @@ coeftest(fit, vcov. = vcovCL, cluster = ~ subclass)
 # Time-to-event (e.g. all-cause mortality)
 sfit <- coxph(Surv(time, event) ~ treatment + strata(subclass),
               data = m.data, weights = weights, robust = TRUE)
-summary(sfit)`,
-  },
-  {
-    label: "Python",
-    lang: "python",
-    code: `import statsmodels.api as sm
+summary(sfit)` },
+  { label: "Python", lang: "python", code: `import statsmodels.api as sm
 from lifelines import CoxPHFitter
 
 # Binary outcome with robust SE clustered on matched pair
@@ -182,23 +150,15 @@ cph = CoxPHFitter()
 cph.fit(matched, duration_col="time", event_col="event",
         formula="treatment", strata=["match_id"],
         weights_col="weight", robust=True)
-cph.print_summary()`,
-  },
-  {
-    label: "Stata",
-    lang: "stata",
-    code: `* psmatch2 stores the matched-sample weight in _weight
+cph.print_summary()` },
+  { label: "Stata", lang: "stata", code: `* psmatch2 stores the matched-sample weight in _weight
 * Binary outcome:
 logit poor_outcome treatment [pweight=_weight], vce(cluster _id)
 
 * Time-to-event:
 stset time, failure(event=1)
-stcox treatment [pweight=_weight], strata(_n1) vce(robust)`,
-  },
-  {
-    label: "SAS",
-    lang: "sas",
-    code: `* Conditional logistic for matched binary outcome */
+stcox treatment [pweight=_weight], strata(_n1) vce(robust)` },
+  { label: "SAS", lang: "sas", code: `* Conditional logistic for matched binary outcome */
 proc logistic data=matched;
    class _matchid;
    strata _matchid;
@@ -209,8 +169,7 @@ run;
 proc phreg data=matched;
    model time*event(0) = treatment;
    strata _matchid;
-run;`,
-  },
+run;` },
 ];
 ---
 
@@ -221,34 +180,33 @@ run;`,
   <!--  §1 WHAT IS A PROPENSITY SCORE                                -->
   <!-- ============================================================ -->
   <section id="what" class="border-b border-[var(--color-line)]">
-    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[1fr_2.2fr] gap-12">
-      <aside>
-        <div class="lg:sticky lg:top-24">
-          <div class="text-xs tracking-[0.18em] uppercase text-[var(--color-gold)] font-semibold">§1</div>
-          <h2 class="font-serif text-3xl text-[var(--color-navy)] mt-2 mb-3">What is a propensity score?</h2>
-          <p class="text-sm text-[var(--color-mute)]">Definition, intuition, and the assumption that makes it work.</p>
-        </div>
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[180px_minmax(0,1fr)_220px] gap-10 lg:gap-14">
+      <aside class="lg:sticky lg:top-24 lg:self-start">
+        <div class="section-marker">§1</div>
+        <h2 class="font-display text-[1.7rem] text-[var(--color-navy)] mt-2 mb-2 leading-tight" style="font-variation-settings: 'opsz' 48, 'SOFT' 70;">What is a propensity score?</h2>
+        <p class="text-[12px] text-[var(--color-mute)] font-sans uppercase tracking-[0.12em]">Definition · intuition · assumption</p>
+        <Ornament variant="dot" />
       </aside>
 
       <div class="prose-academic">
-        <p class="lead">
+        <p class="lead dropcap">
           A propensity score is the probability that a patient receives a given treatment, conditional on their measured pre-treatment characteristics. Coined by Rosenbaum and Rubin in 1983, it is a single scalar that summarises the multidimensional confounding present in observational data.
         </p>
 
-        <p>
-          Formally, for treatment <code>Z ∈ {0,1}</code> and a vector of pre-treatment covariates <code>X</code>:
-        </p>
+        <p>Formally, for treatment <code>Z ∈ {0,1}</code> and a vector of pre-treatment covariates <code>X</code>:</p>
 
-        <div class="card text-center my-6">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-2">Propensity score</div>
-          <div class="font-serif text-2xl text-[var(--color-navy)]">
-            <em>e</em>(<em>x</em>) = Pr( <em>Z</em> = 1 | <em>X</em> = <em>x</em> )
-          </div>
+        <div class="border-y border-[var(--color-line)] py-5 text-center my-6 bg-[var(--color-vellum)]/50">
+          <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans mb-2">Propensity score</div>
+          <div class="font-display text-2xl text-[var(--color-navy)]" style="font-variation-settings: 'opsz' 48, 'SOFT' 60;"><em>e</em>(<em>x</em>) = Pr( <em>Z</em> = 1 | <em>X</em> = <em>x</em> )</div>
         </div>
 
         <p>
           The key result Rosenbaum and Rubin proved is that <strong>the propensity score is a balancing score</strong>. Conditional on <code>e(X)</code>, the distribution of measured covariates <code>X</code> is the same in the treated and untreated. So instead of trying to match patients on dozens of variables simultaneously, you can match them on a single one-dimensional summary.
         </p>
+
+        <Figure number="1" title="The balancing principle" caption="Treated and control patients are drawn from different distributions of measured covariates (top). Conditioning on the propensity score reduces matching to one dimension — pairs are formed within the common-support region.">
+          <FigurePropensity />
+        </Figure>
 
         <h3>The assumption that makes it work</h3>
 
@@ -256,11 +214,9 @@ run;`,
           A propensity score model identifies the average treatment effect only if <em>conditional exchangeability</em> holds: among patients with the same propensity score, treatment assignment is as good as random. Stated as an equation:
         </p>
 
-        <div class="card text-center my-6">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-2">Conditional exchangeability (a.k.a. no unmeasured confounding)</div>
-          <div class="font-serif text-2xl text-[var(--color-navy)]">
-            <em>Y</em>(0), <em>Y</em>(1) ⊥ <em>Z</em> | <em>X</em>
-          </div>
+        <div class="border-y border-[var(--color-line)] py-5 text-center my-6 bg-[var(--color-vellum)]/50">
+          <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans mb-2">Conditional exchangeability ·  no unmeasured confounding</div>
+          <div class="font-display text-2xl text-[var(--color-navy)]" style="font-variation-settings: 'opsz' 48, 'SOFT' 60;"><em>Y</em>(0), <em>Y</em>(1) ⊥ <em>Z</em> | <em>X</em></div>
         </div>
 
         <p>
@@ -274,15 +230,13 @@ run;`,
         </p>
 
         <table class="table-academic">
-          <thead>
-            <tr><th>Covariate</th><th>SMD raw</th><th>SMD matched</th><th>Status</th></tr>
-          </thead>
+          <thead><tr><th>Covariate</th><th>SMD raw</th><th>SMD matched</th><th>Status</th></tr></thead>
           <tbody>
             <tr><td>Age (years)</td><td>0.45</td><td>0.04</td><td><span class="badge badge-include">balanced</span></td></tr>
             <tr><td>Aneurysm size (mm)</td><td>0.32</td><td>0.06</td><td><span class="badge badge-include">balanced</span></td></tr>
             <tr><td>Posterior circulation</td><td>0.28</td><td>0.09</td><td><span class="badge badge-include">balanced</span></td></tr>
             <tr><td>Hunt-Hess (if any pre-rupture)</td><td>0.18</td><td>0.03</td><td><span class="badge badge-include">balanced</span></td></tr>
-            <tr><td>Center volume</td><td>0.51</td><td>0.21</td><td><span class="badge badge-caution">residual imbalance</span></td></tr>
+            <tr><td>Centre volume</td><td>0.51</td><td>0.21</td><td><span class="badge badge-caution">residual</span></td></tr>
           </tbody>
         </table>
 
@@ -294,30 +248,46 @@ run;`,
           Most published neurosurgical comparative-effectiveness studies are observational. The treated and untreated groups differ at baseline — that is the entire point: clinicians choose treatment based on those differences. A raw comparison estimates "the effect of being the kind of patient who got treatment A," not the causal effect of treatment A. Propensity score methods, used correctly, produce an estimate closer to what a randomised trial would yield.
         </p>
 
-        <blockquote>
+        <div class="pull-quote">
           "The propensity score is not a substitute for thinking. It is a way of organising one's thinking about how patients came to be in one arm versus another."
-        </blockquote>
+        </div>
       </div>
+
+      <!-- Marginalia column -->
+      <aside class="hidden lg:block">
+        <MarginNote label="Glossary">
+          <strong>Estimand.</strong> The quantity you are trying to estimate. PSM defaults to the <em>average treatment effect on the treated</em> (ATT). State your estimand before fitting any model.
+        </MarginNote>
+        <MarginNote label="Citation">
+          Rosenbaum &amp; Rubin (1983), <em>Biometrika</em> 70(1): 41–55. The paper introduces the score and proves the balancing property.
+        </MarginNote>
+        <MarginNote label="Threshold">
+          |SMD| &lt; 0.10 is the convention since Austin (2009). It is a rule of thumb, not a hypothesis test. Domain knowledge can override it either way.
+        </MarginNote>
+      </aside>
     </div>
   </section>
 
   <!-- ============================================================ -->
   <!--  §2 WHEN TO USE PSM                                           -->
   <!-- ============================================================ -->
-  <section id="when" class="border-b border-[var(--color-line)] bg-[var(--color-cream-deep)]/35">
-    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[1fr_2.2fr] gap-12">
-      <aside>
-        <div class="lg:sticky lg:top-24">
-          <div class="text-xs tracking-[0.18em] uppercase text-[var(--color-gold)] font-semibold">§2</div>
-          <h2 class="font-serif text-3xl text-[var(--color-navy)] mt-2 mb-3">When to use PSM</h2>
-          <p class="text-sm text-[var(--color-mute)]">PSM versus regression, IPTW, instrumental variables, and randomisation.</p>
-        </div>
+  <section id="when" class="border-b border-[var(--color-line)] bg-[var(--color-vellum)]/30">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[180px_minmax(0,1fr)_220px] gap-10 lg:gap-14">
+      <aside class="lg:sticky lg:top-24 lg:self-start">
+        <div class="section-marker">§2</div>
+        <h2 class="font-display text-[1.7rem] text-[var(--color-navy)] mt-2 mb-2 leading-tight" style="font-variation-settings: 'opsz' 48, 'SOFT' 70;">When to use PSM</h2>
+        <p class="text-[12px] text-[var(--color-mute)] font-sans uppercase tracking-[0.12em]">Decision criteria · alternatives</p>
+        <Ornament variant="dot" />
       </aside>
 
       <div class="prose-academic">
-        <p class="lead">
+        <p class="lead dropcap">
           Propensity score matching is one tool among several. Choosing it should be a deliberate decision, not a default — and there are situations where it is the wrong tool entirely.
         </p>
+
+        <Figure number="2" title="Choosing the right causal method" caption="Method selection depends primarily on whether the treatment is binary and fixed at baseline, whether you have a rich set of measured confounders, and whether the exposure varies over time. Randomisation, if feasible and ethical, supersedes all of these.">
+          <FigureDecisionTree />
+        </Figure>
 
         <h3>Use PSM when…</h3>
         <ul>
@@ -340,44 +310,14 @@ run;`,
         <h3>A decision aid</h3>
 
         <table class="table-academic">
-          <thead>
-            <tr>
-              <th>Situation</th>
-              <th>Preferred method</th>
-              <th>Why</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Situation</th><th>Preferred method</th><th>Why</th></tr></thead>
           <tbody>
-            <tr>
-              <td>Two surgical alternatives, clear assignment at baseline, rich registry data</td>
-              <td><strong>PSM</strong> (1:1 nearest neighbour, caliper) or IPTW</td>
-              <td>Confounding by indication is the dominant threat; balance is tractable.</td>
-            </tr>
-            <tr>
-              <td>Continuous exposure (e.g. door-to-puncture time)</td>
-              <td>Generalised propensity score or regression with splines</td>
-              <td>Matching on a continuous exposure is awkward; modelling is cleaner.</td>
-            </tr>
-            <tr>
-              <td>Treatment depends on time-varying covariates</td>
-              <td>Marginal structural model + IPTW</td>
-              <td>PSM cannot accommodate time-varying confounding without complicated extensions.</td>
-            </tr>
-            <tr>
-              <td>Confounders are largely unmeasured</td>
-              <td>Instrumental variable, negative-control analysis, or do not run the study</td>
-              <td>PSM provides false reassurance; sensitivity analyses (E-value) become essential.</td>
-            </tr>
-            <tr>
-              <td>Large sample, parametric form well understood</td>
-              <td>Regression adjustment (and report it alongside PSM)</td>
-              <td>Often gives equivalent point estimates with more precision.</td>
-            </tr>
-            <tr>
-              <td>Equipoise exists and treatment can be randomised</td>
-              <td><strong>Randomised trial</strong></td>
-              <td>No observational method removes unmeasured confounding.</td>
-            </tr>
+            <tr><td>Two surgical alternatives, clear assignment at baseline, rich registry data</td><td><strong>PSM</strong> (1:1 nearest neighbour, caliper) or IPTW</td><td>Confounding by indication is the dominant threat; balance is tractable.</td></tr>
+            <tr><td>Continuous exposure (e.g. door-to-puncture time)</td><td>Generalised propensity score or regression with splines</td><td>Matching on a continuous exposure is awkward; modelling is cleaner.</td></tr>
+            <tr><td>Treatment depends on time-varying covariates</td><td>Marginal structural model + IPTW</td><td>PSM cannot accommodate time-varying confounding without complicated extensions.</td></tr>
+            <tr><td>Confounders are largely unmeasured</td><td>Instrumental variable, negative-control analysis, or do not run the study</td><td>PSM provides false reassurance; sensitivity analyses (E-value) become essential.</td></tr>
+            <tr><td>Large sample, parametric form well understood</td><td>Regression adjustment (and report it alongside PSM)</td><td>Often gives equivalent point estimates with more precision.</td></tr>
+            <tr><td>Equipoise exists and treatment can be randomised</td><td><strong>Randomised trial</strong></td><td>No observational method removes unmeasured confounding.</td></tr>
           </tbody>
         </table>
 
@@ -395,6 +335,15 @@ run;`,
           A propensity score model that yields perfect balance on measured covariates and badly fits the clinical decision process is a model that has hidden the problem, not solved it.
         </div>
       </div>
+
+      <aside class="hidden lg:block">
+        <MarginNote label="Sample size">
+          For 1:1 nearest-neighbour matching on logistic PS, plan on retaining ~70–85% of treated patients with a 0.2 SD caliper. If retention drops below 50%, your common-support is too narrow and an ATT estimate may not generalise.
+        </MarginNote>
+        <MarginNote label="Anecdotal">
+          The most cited mistake in neurosurgical PSM papers (informal review): omitting an indication-driving anatomic variable from the score. Always ask the operator what they looked at, not just what the registry recorded.
+        </MarginNote>
+      </aside>
     </div>
   </section>
 
@@ -402,112 +351,135 @@ run;`,
   <!--  §3 HOW TO USE PSM                                            -->
   <!-- ============================================================ -->
   <section id="how" class="border-b border-[var(--color-line)]">
-    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16">
-      <div class="max-w-[1180px] mx-auto grid lg:grid-cols-[1fr_2.2fr] gap-12">
-        <aside>
-          <div class="lg:sticky lg:top-24">
-            <div class="text-xs tracking-[0.18em] uppercase text-[var(--color-gold)] font-semibold">§3</div>
-            <h2 class="font-serif text-3xl text-[var(--color-navy)] mt-2 mb-3">How to use PSM</h2>
-            <p class="text-sm text-[var(--color-mute)]">A seven-step workflow with reproducible code in R, Python, Stata, and SAS.</p>
-            <div class="mt-6 text-xs text-[var(--color-faint)] uppercase tracking-[0.12em]">Workflow</div>
-            <ol class="mt-2 space-y-1 text-sm text-[var(--color-slate)]">
-              <li>1. Define the question</li>
-              <li>2. Choose covariates</li>
-              <li>3. Estimate the PS</li>
-              <li>4. Match (or weight)</li>
-              <li>5. Assess balance</li>
-              <li>6. Estimate the effect</li>
-              <li>7. Sensitivity analysis</li>
-            </ol>
-          </div>
-        </aside>
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[180px_minmax(0,1fr)_220px] gap-10 lg:gap-14">
+      <aside class="lg:sticky lg:top-24 lg:self-start">
+        <div class="section-marker">§3</div>
+        <h2 class="font-display text-[1.7rem] text-[var(--color-navy)] mt-2 mb-2 leading-tight" style="font-variation-settings: 'opsz' 48, 'SOFT' 70;">How to do it</h2>
+        <p class="text-[12px] text-[var(--color-mute)] font-sans uppercase tracking-[0.12em]">Workflow · seven steps</p>
+        <Ornament variant="dot" />
+        <ol class="mt-6 space-y-1 text-[12.5px] text-[var(--color-slate)] font-sans">
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">I</span> Define the question</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">II</span> Choose covariates</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">III</span> Estimate the PS</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">IV</span> Match (or weight)</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">V</span> Assess balance</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">VI</span> Estimate the effect</li>
+          <li><span class="font-display italic text-[var(--color-gold)] mr-2">VII</span> Sensitivity analysis</li>
+        </ol>
+      </aside>
 
-        <div class="prose-academic">
-          <h3 id="step1">Step 1 — State the causal question precisely</h3>
-          <p>
-            Before any code runs, write the question as a target trial would phrase it: <em>"Among adults with unruptured intracranial aneurysms 5–10 mm in the anterior circulation, what is the effect of endovascular coiling versus microsurgical clipping at index admission on the 1-year combined risk of stroke, death, or aneurysm recurrence requiring retreatment?"</em> Estimand (ATT vs. ATE), eligibility, exposure window, follow-up, and outcome must all be fixed before you look at balance.
-          </p>
+      <div class="prose-academic">
+        <p class="lead dropcap">
+          The workflow below organises a propensity score analysis into seven steps. Every credible matched study addresses all of them; only the first two depend on substantive judgment more than statistics.
+        </p>
 
-          <h3 id="step2">Step 2 — Select covariates by content, not by statistics</h3>
-          <p>
-            Include variables that are (a) measured before treatment assignment, (b) plausibly related to <em>outcome</em>, and (c) not on the causal pathway. <strong>Do not select covariates by their association with treatment alone</strong> — that introduces instrument-like variables that amplify bias from any residual unmeasured confounder (Brookhart 2006, Myers 2011).
-          </p>
-          <p>
-            Three things that should <em>never</em> be in the propensity score model:
-          </p>
-          <ul>
-            <li><strong>Post-treatment variables.</strong> They cannot have caused the treatment.</li>
-            <li><strong>Mediators.</strong> Adjusting for the mechanism removes the effect you are trying to measure.</li>
-            <li><strong>Colliders.</strong> Adjusting on a common effect of treatment and outcome induces bias.</li>
-          </ul>
-          <p>
-            For a structured walkthrough of which variables to include, see the <a href={`${base}/tool`}>covariate-screening tool</a>; for the causal-diagram perspective, see the <a href={`${base}/dag`}>interactive DAG</a>.
-          </p>
+        <Figure number="3" title="A seven-step PSM workflow" caption="Steps I–II are clinical and conceptual. Steps III–IV are statistical procedure. Steps V–VI are diagnostics and inference. Step VII is what makes the inference defensible.">
+          <FigureWorkflow />
+        </Figure>
 
-          <h3 id="step3">Step 3 — Estimate the propensity score</h3>
-          <p>
-            Logistic regression remains the workhorse. Generalised additive models, gradient boosting (GBM, XGBoost), and random forests are reasonable alternatives when relationships are non-linear, but they require more data and careful tuning. The goal is <strong>balance</strong>, not prediction accuracy: AUC is irrelevant. A PS model that achieves 0.95 AUC is suspicious — it likely contains a near-instrument or a near-deterministic predictor (a violation of positivity).
-          </p>
+        <h3>Step I — State the causal question precisely</h3>
+        <p>
+          Before any code runs, write the question as a target trial would phrase it: <em>"Among adults with unruptured intracranial aneurysms 5–10 mm in the anterior circulation, what is the effect of endovascular coiling versus microsurgical clipping at index admission on the 1-year combined risk of stroke, death, or aneurysm recurrence requiring retreatment?"</em> Estimand (ATT vs. ATE), eligibility, exposure window, follow-up, and outcome must all be fixed before you look at balance.
+        </p>
 
-          <CodeTabs id="ps-model" tabs={psModelCode} caption="Estimating the propensity score and performing 1:1 nearest-neighbour matching with a caliper. Note: the outcome is excluded from the propensity-score formula." />
+        <h3>Step II — Select covariates by content, not by statistics</h3>
+        <p>
+          Include variables that are (a) measured before treatment assignment, (b) plausibly related to <em>outcome</em>, and (c) not on the causal pathway. <strong>Do not select covariates by their association with treatment alone</strong> — that introduces instrument-like variables that amplify bias from any residual unmeasured confounder (Brookhart 2006, Myers 2011).
+        </p>
+        <p>
+          Three things that should <em>never</em> be in the propensity score model:
+        </p>
+        <ul>
+          <li><strong>Post-treatment variables.</strong> They cannot have caused the treatment.</li>
+          <li><strong>Mediators.</strong> Adjusting for the mechanism removes the effect you are trying to measure.</li>
+          <li><strong>Colliders.</strong> Adjusting on a common effect of treatment and outcome induces bias.</li>
+        </ul>
+        <p>
+          For a structured walkthrough of which variables to include, see the <a href={`${base}/tool`}>covariate-screening tool</a>; for the causal-diagram perspective, see the <a href={`${base}/dag`}>interactive DAG</a>.
+        </p>
 
-          <h3 id="step4">Step 4 — Match, weight, or stratify</h3>
-          <p>
-            Common choices, in rough order of how often they are used in neurosurgical literature:
-          </p>
-          <ul>
-            <li><strong>1:1 nearest-neighbour matching with a caliper</strong> (typically 0.2 SD of the linear PS) — the dominant choice for ATT estimation.</li>
-            <li><strong>1:k matching</strong> (k = 2–4) increases precision when controls are abundant but introduces dependence within the matched set.</li>
-            <li><strong>Full / optimal matching</strong> uses all units, weighted appropriately. More efficient than greedy 1:1 but less intuitive to clinicians.</li>
-            <li><strong>IPTW</strong> targets the ATE (or ATT with stabilised weights). Sensitive to extreme weights; trim or use overlap weights to control variance.</li>
-            <li><strong>PS stratification</strong> (e.g. 5 strata) is simple and good for descriptive comparisons but generally less precise.</li>
-          </ul>
+        <h3>Step III — Estimate the propensity score</h3>
+        <p>
+          Logistic regression remains the workhorse. Generalised additive models, gradient boosting (GBM, XGBoost), and random forests are reasonable alternatives when relationships are non-linear, but they require more data and careful tuning. The goal is <strong>balance</strong>, not prediction accuracy: AUC is irrelevant. A PS model that achieves 0.95 AUC is suspicious — it likely contains a near-instrument or a near-deterministic predictor (a violation of positivity).
+        </p>
 
-          <h3 id="step5">Step 5 — Assess balance, not significance</h3>
-          <p>
-            Hypothesis tests of baseline differences in the matched sample are <em>not</em> the right diagnostic — they conflate sample size with balance. Use standardised mean differences (target |SMD| &lt; 0.10), variance ratios (0.5–2.0), and visual diagnostics:
-          </p>
+        <CodeTabs id="ps-model" tabs={psModelCode} caption="Estimating the propensity score and performing 1:1 nearest-neighbour matching with a caliper. Note: the outcome is excluded from the propensity-score formula." />
 
-          <CodeTabs id="balance" tabs={balanceCode} caption="Balance diagnostics. The Love plot is the standard graphical summary; report it as a figure in your manuscript." />
+        <h3>Step IV — Match, weight, or stratify</h3>
+        <p>
+          Common choices, in rough order of how often they are used in neurosurgical literature:
+        </p>
+        <ul>
+          <li><strong>1:1 nearest-neighbour matching with a caliper</strong> (typically 0.2 SD of the linear PS) — the dominant choice for ATT estimation.</li>
+          <li><strong>1:k matching</strong> (k = 2–4) increases precision when controls are abundant but introduces dependence within the matched set.</li>
+          <li><strong>Full / optimal matching</strong> uses all units, weighted appropriately. More efficient than greedy 1:1 but less intuitive to clinicians.</li>
+          <li><strong>IPTW</strong> targets the ATE (or ATT with stabilised weights). Sensitive to extreme weights; trim or use overlap weights to control variance.</li>
+          <li><strong>PS stratification</strong> (e.g. 5 strata) is simple and good for descriptive comparisons but generally less precise.</li>
+        </ul>
 
-          <h3 id="step6">Step 6 — Estimate the effect with appropriate inference</h3>
-          <p>
-            After matching, the matched sample is no longer a simple random sample. Standard errors must account for the matched-pair structure (cluster-robust SEs on the matched-set identifier, or bootstrapped CIs that resample matched pairs).
-          </p>
+        <h3>Step V — Assess balance, not significance</h3>
+        <p>
+          Hypothesis tests of baseline differences in the matched sample are <em>not</em> the right diagnostic — they conflate sample size with balance. Use standardised mean differences (target |SMD| &lt; 0.10), variance ratios (0.5–2.0), and visual diagnostics:
+        </p>
 
-          <CodeTabs id="outcome" tabs={outcomeCode} caption="Outcome models on the matched cohort. Use robust or cluster-robust variance; for time-to-event, stratify on matched set." />
+        <Figure number="4" title="A Love plot of standardised mean differences" caption="One row per covariate. Open coral circles mark the raw, pre-match SMD; filled sage circles mark the matched-sample SMD. The dashed gold line at 0.10 is the conventional balance threshold (Austin, 2009).">
+          <FigureLovePlot />
+        </Figure>
 
-          <h3 id="step7">Step 7 — Sensitivity analysis</h3>
-          <p>
-            Every PSM study should report at least one of:
-          </p>
-          <ul>
-            <li><strong>E-value</strong> (VanderWeele &amp; Ding, 2017): the minimum strength of an unmeasured confounder, on the risk-ratio scale, that would explain away the observed association.</li>
-            <li><strong>Rosenbaum bounds</strong>: how large would the odds ratio of treatment assignment between matched pairs have to be (Γ) before the inference loses significance?</li>
-            <li><strong>Negative-control analyses</strong>: pre-treatment outcomes or unrelated outcomes that should show no effect if the design is sound.</li>
-          </ul>
-          <p>
-            A reviewer at a neurosurgery journal who sees a matched analysis with an unadjusted-looking effect estimate and no sensitivity analysis will (correctly) be sceptical.
-          </p>
-        </div>
+        <CodeTabs id="balance" tabs={balanceCode} caption="Balance diagnostics. The Love plot is the standard graphical summary; report it as a figure in your manuscript." />
+
+        <h3>Step VI — Estimate the effect with appropriate inference</h3>
+        <p>
+          After matching, the matched sample is no longer a simple random sample. Standard errors must account for the matched-pair structure (cluster-robust SEs on the matched-set identifier, or bootstrapped CIs that resample matched pairs).
+        </p>
+
+        <CodeTabs id="outcome" tabs={outcomeCode} caption="Outcome models on the matched cohort. Use robust or cluster-robust variance; for time-to-event, stratify on matched set." />
+
+        <h3>Step VII — Sensitivity analysis</h3>
+        <p>
+          Every PSM study should report at least one of:
+        </p>
+        <ul>
+          <li><strong>E-value</strong> (VanderWeele &amp; Ding, 2017): the minimum strength of an unmeasured confounder, on the risk-ratio scale, that would explain away the observed association.</li>
+          <li><strong>Rosenbaum bounds</strong>: how large would the odds ratio of treatment assignment between matched pairs have to be (Γ) before the inference loses significance?</li>
+          <li><strong>Negative-control analyses</strong>: pre-treatment outcomes or unrelated outcomes that should show no effect if the design is sound.</li>
+        </ul>
+        <p>
+          A reviewer at a neurosurgery journal who sees a matched analysis with an unadjusted-looking effect estimate and no sensitivity analysis will (correctly) be sceptical.
+        </p>
       </div>
+
+      <aside class="hidden lg:block">
+        <MarginNote label="Reproducibility">
+          Deposit the PS specification (covariate list, link function, caliper, ratio, replacement, matching algorithm) in a public registry before the analysis. The Open Science Framework is free and DOI-citable.
+        </MarginNote>
+        <MarginNote label="Don't do this">
+          Reporting balance only on the variables you matched on. Always report on a wider set, including variables you considered but excluded — that's where reviewers will look for problems.
+        </MarginNote>
+        <MarginNote label="E-value rule of thumb">
+          For a clinically meaningful effect (e.g. OR ≈ 2), an E-value below 2 means a moderate unmeasured confounder could explain it. Below 1.5 — fragile.
+        </MarginNote>
+      </aside>
     </div>
   </section>
 
   <!-- ============================================================ -->
   <!--  §4 NEUROSURGERY CASE STUDIES                                 -->
   <!-- ============================================================ -->
-  <section id="cases" class="bg-[var(--color-cream-deep)]/35">
-    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[1fr_2.2fr] gap-12">
-      <aside>
-        <div class="lg:sticky lg:top-24">
-          <div class="text-xs tracking-[0.18em] uppercase text-[var(--color-gold)] font-semibold">§4</div>
-          <h2 class="font-serif text-3xl text-[var(--color-navy)] mt-2 mb-3">Neurosurgery case studies</h2>
-          <p class="text-sm text-[var(--color-mute)]">Three worked examples where PSM has been used, well or poorly.</p>
-        </div>
+  <section id="cases" class="bg-[var(--color-vellum)]/30">
+    <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 grid lg:grid-cols-[180px_minmax(0,1fr)_220px] gap-10 lg:gap-14">
+      <aside class="lg:sticky lg:top-24 lg:self-start">
+        <div class="section-marker">§4</div>
+        <h2 class="font-display text-[1.7rem] text-[var(--color-navy)] mt-2 mb-2 leading-tight" style="font-variation-settings: 'opsz' 48, 'SOFT' 70;">Cases</h2>
+        <p class="text-[12px] text-[var(--color-mute)] font-sans uppercase tracking-[0.12em]">Three worked examples</p>
+        <Ornament variant="dot" />
       </aside>
 
       <div class="prose-academic">
+        <p class="lead dropcap">
+          Three examples illustrate where PSM is doing the right kind of work, the wrong kind of work, and the kind that requires extra scaffolding to be defensible.
+        </p>
+
         <h3>Case 1 — Coiling vs. clipping for ruptured aneurysms post-ISAT</h3>
         <p>
           ISAT (Molyneux, 2002) randomised patients with ruptured aneurysms suitable for either treatment and showed a benefit for coiling at one year. The trial population was narrow. Registry studies have since asked: in the broader, real-world population, does the ISAT result generalise? Most use PSM.
@@ -538,50 +510,67 @@ run;`,
         </p>
 
         <div class="card mt-8">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-2">Reporting checklist</div>
-          <ul class="text-sm space-y-1 text-[var(--color-slate)]">
-            <li>☐ Target trial emulated and stated explicitly</li>
-            <li>☐ Covariate list pre-specified, with rationale for each variable</li>
-            <li>☐ Propensity model specification (covariates, functional form) reported</li>
-            <li>☐ Common-support plot included</li>
-            <li>☐ Matched-sample size and proportion of treated retained</li>
-            <li>☐ SMD table and Love plot — pre and post matching</li>
-            <li>☐ Outcome model with appropriate variance estimator</li>
-            <li>☐ E-value or Rosenbaum Γ for primary outcome</li>
-            <li>☐ Code and PS specification deposited (Zenodo / GitHub)</li>
+          <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold mb-3">Reporting checklist</div>
+          <ul class="text-sm space-y-1.5 text-[var(--color-ink)] font-sans">
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Target trial emulated and stated explicitly</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Covariate list pre-specified, with rationale for each variable</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Propensity model specification (covariates, functional form) reported</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Common-support plot included</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Matched-sample size and proportion of treated retained</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> SMD table and Love plot — pre and post matching</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Outcome model with appropriate variance estimator</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> E-value or Rosenbaum Γ for primary outcome</li>
+            <li><span class="text-[var(--color-mute)] mr-1.5">▢</span> Code and PS specification deposited (Zenodo / GitHub / OSF)</li>
           </ul>
         </div>
       </div>
+
+      <aside class="hidden lg:block">
+        <MarginNote label="Citations">
+          Molyneux, A. et al. <em>Lancet</em> 2002; 360:1267–74 (ISAT).
+        </MarginNote>
+        <MarginNote label="Citations">
+          Becske, T. et al. <em>Radiology</em> 2013; 267:858–68 (PUFS).
+        </MarginNote>
+        <MarginNote label="Citations">
+          Wiebers, D. et al. <em>Lancet</em> 2003; 362:103–10 (ISUIA).
+        </MarginNote>
+        <MarginNote label="Score rules">
+          PHASES (Greving, 2014) for rupture risk; ELAPSS (Backes, 2017) for growth risk.
+        </MarginNote>
+      </aside>
     </div>
   </section>
 
-  <!-- ============================================================ -->
-  <!--  TOOLS BAND                                                    -->
-  <!-- ============================================================ -->
+  <!-- Tool band -->
   <section class="border-t border-[var(--color-line)]">
     <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16">
       <div class="text-center mb-10">
-        <span class="kicker">Interactive companions</span>
-        <h2 class="font-serif text-3xl text-[var(--color-navy)] mt-2">Apply the guide</h2>
+        <span class="kicker">Companions</span>
+        <h2 class="font-display text-[2.2rem] text-[var(--color-navy)] mt-2" style="font-variation-settings: 'opsz' 60, 'SOFT' 60;">Apply the guide</h2>
+        <Ornament variant="asterism" />
       </div>
       <div class="grid md:grid-cols-3 gap-6">
-        <a href={`${base}/dag`} class="card no-underline group hover:border-[var(--color-navy)] transition">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold">Tool 1</div>
-          <h3 class="font-serif text-xl text-[var(--color-navy)] mt-2 mb-2">Interactive DAG</h3>
-          <p class="text-sm text-[var(--color-slate)]">Draw the causal structure of your study and let DAGitty identify the minimal adjustment set.</p>
-          <div class="text-sm text-[var(--color-navy)] mt-3 group-hover:underline">Open the DAG →</div>
+        <a href={`${base}/dag`} class="card no-underline group hover:border-[var(--color-navy)] transition relative">
+          <div class="absolute top-3 right-3 section-marker text-[1.4rem]">i</div>
+          <div class="kicker">Tool 1</div>
+          <h3 class="font-display text-xl text-[var(--color-navy)] mt-3 mb-2" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">Interactive DAG</h3>
+          <p class="text-sm text-[var(--color-slate)] leading-relaxed">Draw the causal structure of your study and let the graph identify the backdoor adjustment set.</p>
+          <div class="text-sm text-[var(--color-navy)] mt-4 font-sans link-grow inline-block">Open the DAG  →</div>
         </a>
-        <a href={`${base}/tool`} class="card no-underline group hover:border-[var(--color-navy)] transition">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold">Tool 2</div>
-          <h3 class="font-serif text-xl text-[var(--color-navy)] mt-2 mb-2">Covariate screening</h3>
-          <p class="text-sm text-[var(--color-slate)]">Walk every candidate variable through a six-step decision flow: confounder, mediator, collider, or exclude.</p>
-          <div class="text-sm text-[var(--color-navy)] mt-3 group-hover:underline">Open the tool →</div>
+        <a href={`${base}/tool`} class="card no-underline group hover:border-[var(--color-navy)] transition relative">
+          <div class="absolute top-3 right-3 section-marker text-[1.4rem]">ii</div>
+          <div class="kicker">Tool 2</div>
+          <h3 class="font-display text-xl text-[var(--color-navy)] mt-3 mb-2" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">Covariate screening</h3>
+          <p class="text-sm text-[var(--color-slate)] leading-relaxed">Walk every candidate variable through a six-step decision flow: confounder, mediator, collider, or exclude.</p>
+          <div class="text-sm text-[var(--color-navy)] mt-4 font-sans link-grow inline-block">Open the tool  →</div>
         </a>
-        <a href={`${base}/code`} class="card no-underline group hover:border-[var(--color-navy)] transition">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold">Tool 3</div>
-          <h3 class="font-serif text-xl text-[var(--color-navy)] mt-2 mb-2">Code map / call graph</h3>
-          <p class="text-sm text-[var(--color-slate)]">A dependency dashboard for this site's own source — every component, every import, every line.</p>
-          <div class="text-sm text-[var(--color-navy)] mt-3 group-hover:underline">Open the map →</div>
+        <a href={`${base}/code`} class="card no-underline group hover:border-[var(--color-navy)] transition relative">
+          <div class="absolute top-3 right-3 section-marker text-[1.4rem]">iii</div>
+          <div class="kicker">Tool 3</div>
+          <h3 class="font-display text-xl text-[var(--color-navy)] mt-3 mb-2" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">Code map</h3>
+          <p class="text-sm text-[var(--color-slate)] leading-relaxed">A dependency dashboard for this site's own source — every component, every import, every line.</p>
+          <div class="text-sm text-[var(--color-navy)] mt-4 font-sans link-grow inline-block">Open the map  →</div>
         </a>
       </div>
     </div>

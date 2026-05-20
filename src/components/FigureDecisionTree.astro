@@ -1,0 +1,75 @@
+---
+// Fig — Decision tree: which causal method is right for your study?
+const W = 700, H = 380;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Decision tree for choosing a causal inference method." style="width:100%;height:auto;font-family:'IBM Plex Sans',sans-serif;">
+  <defs>
+    <marker id="dt-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#163A5F"/></marker>
+  </defs>
+
+  <!-- Root -->
+  <g>
+    <rect x="270" y="14" width="160" height="46" fill="#faf5ea" stroke="#163A5F" stroke-width="1"/>
+    <text x="350" y="34" text-anchor="middle" font-size="11" fill="#163A5F" font-weight="500">Treatment binary</text>
+    <text x="350" y="48" text-anchor="middle" font-size="11" fill="#163A5F" font-weight="500">and fixed at baseline?</text>
+  </g>
+
+  <!-- Branch 1: yes / no -->
+  <path d="M 350 60 L 350 84 L 180 84 L 180 110" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <path d="M 350 60 L 350 84 L 520 84 L 520 110" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <text x="245" y="80" font-size="9" fill="#4a5468" font-style="italic">yes</text>
+  <text x="455" y="80" font-size="9" fill="#4a5468" font-style="italic">no</text>
+
+  <!-- Level 2 left: rich confounders? -->
+  <g>
+    <rect x="100" y="110" width="160" height="46" fill="#faf5ea" stroke="#163A5F" stroke-width="1"/>
+    <text x="180" y="130" text-anchor="middle" font-size="11" fill="#163A5F">Rich measured</text>
+    <text x="180" y="144" text-anchor="middle" font-size="11" fill="#163A5F">confounders?</text>
+  </g>
+
+  <!-- Level 2 right: time-varying? -->
+  <g>
+    <rect x="440" y="110" width="160" height="46" fill="#faf5ea" stroke="#163A5F" stroke-width="1"/>
+    <text x="520" y="130" text-anchor="middle" font-size="11" fill="#163A5F">Time-varying</text>
+    <text x="520" y="144" text-anchor="middle" font-size="11" fill="#163A5F">exposure?</text>
+  </g>
+
+  <!-- Branches from left -->
+  <path d="M 180 156 L 180 178 L 90 178 L 90 204" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <path d="M 180 156 L 180 178 L 280 178 L 280 204" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <text x="125" y="174" font-size="9" fill="#4a5468" font-style="italic">yes</text>
+  <text x="225" y="174" font-size="9" fill="#4a5468" font-style="italic">no</text>
+
+  <!-- Branches from right -->
+  <path d="M 520 156 L 520 178 L 430 178 L 430 204" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <path d="M 520 156 L 520 178 L 620 178 L 620 204" stroke="#163A5F" stroke-width="0.8" fill="none" marker-end="url(#dt-arrow)"/>
+  <text x="465" y="174" font-size="9" fill="#4a5468" font-style="italic">yes</text>
+  <text x="565" y="174" font-size="9" fill="#4a5468" font-style="italic">no</text>
+
+  <!-- Leaves -->
+  <g>
+    <rect x="22"  y="204" width="136" height="42" fill="#d6dec8" stroke="#4F6B4D" stroke-width="1"/>
+    <text x="90"  y="222" text-anchor="middle" font-size="11" fill="#2d4329" font-weight="600">PSM</text>
+    <text x="90"  y="236" text-anchor="middle" font-size="9"  fill="#2d4329">or IPTW</text>
+  </g>
+  <g>
+    <rect x="212" y="204" width="136" height="42" fill="#ecc9b3" stroke="#A85436" stroke-width="1"/>
+    <text x="280" y="222" text-anchor="middle" font-size="11" fill="#6c2d12" font-weight="600">Instrumental</text>
+    <text x="280" y="236" text-anchor="middle" font-size="9"  fill="#6c2d12">variable / RDD</text>
+  </g>
+  <g>
+    <rect x="362" y="204" width="136" height="42" fill="#ead9a8" stroke="#9C7C2F" stroke-width="1"/>
+    <text x="430" y="222" text-anchor="middle" font-size="11" fill="#5e4b14" font-weight="600">Marginal</text>
+    <text x="430" y="236" text-anchor="middle" font-size="9"  fill="#5e4b14">structural model</text>
+  </g>
+  <g>
+    <rect x="552" y="204" width="136" height="42" fill="#faf5ea" stroke="#163A5F" stroke-width="1"/>
+    <text x="620" y="222" text-anchor="middle" font-size="11" fill="#163A5F" font-weight="600">Continuous PS</text>
+    <text x="620" y="236" text-anchor="middle" font-size="9"  fill="#163A5F">or regression</text>
+  </g>
+
+  <!-- Footer note: RCT supersedes everything -->
+  <line x1="22" y1="284" x2="688" y2="284" stroke="#d9cfb7" stroke-width="0.5"/>
+  <text x="354" y="306" text-anchor="middle" font-style="italic" font-size="11" fill="#4a5468" font-family="Fraunces,serif">If randomisation is feasible and ethical, no observational method beats it.</text>
+  <text x="354" y="328" text-anchor="middle" font-size="9" fill="#98a0ad" letter-spacing="0.14em" style="text-transform:uppercase">Rosenbaum &amp; Rubin, 1983 — Hernán &amp; Robins, 2016</text>
+</svg>

@@ -1,261 +1,494 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* ──────────────────────────────────────────────────────────────────
+   causalmesina · design tokens
+   Editorial-scientific direction — NEJM × Pentagram × Tufte.
+   Fraunces (display) · Source Serif 4 (body) · IBM Plex Sans (UI).
+   ────────────────────────────────────────────────────────────────── */
 @theme {
-  --color-cream: #faf7f2;
-  --color-cream-deep: #f3ede2;
-  --color-paper: #ffffff;
+  /* Paper & ink ── warmer than pure cream; deeper than pure navy */
+  --color-paper:        #faf5ea;
+  --color-cream:        #f5efe3;
+  --color-cream-deep:   #ece4d2;
+  --color-vellum:       #efe6d2;
 
-  --color-ink: #0b1f3a;
-  --color-navy: #1b365d;
-  --color-navy-soft: #2a4775;
-  --color-slate: #475569;
-  --color-mute: #6b7a8f;
-  --color-faint: #9aa6b8;
-  --color-line: #e3dccf;
-  --color-line-strong: #cdc4b3;
+  --color-ink:          #0a1929;
+  --color-navy:         #163a5f;
+  --color-navy-soft:    #2a5286;
+  --color-slate:        #4a5468;
+  --color-mute:         #6a7383;
+  --color-faint:        #828b97;
+  --color-line:         #d9cfb7;
+  --color-line-strong:  #c7bb9d;
+  --color-hairline:     #b8a983;
 
-  --color-gold: #b8860b;
-  --color-gold-soft: #f0e5c4;
-  --color-sage: #5c7c5a;
-  --color-sage-soft: #dee7d6;
-  --color-sienna: #b85c38;
-  --color-sienna-soft: #f1d9c8;
+  /* Three semantic accents — antiqued, restrained */
+  --color-gold:         #9c7c2f;
+  --color-gold-soft:    #ead9a8;
+  --color-gold-deep:    #6f5418;
+  --color-sage:         #4f6b4d;
+  --color-sage-soft:    #d6dec8;
+  --color-sienna:       #a85436;
+  --color-sienna-soft:  #ecc9b3;
 
-  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, monospace;
+  /* Typography ── Fraunces is the soul of this site */
+  --font-display: "Fraunces", "Source Serif 4", "Source Serif Pro", Georgia, serif;
+  --font-serif:   "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+  --font-sans:    "IBM Plex Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Type scale ── modular, generous */
+  --step-0:   1rem;          /* 16px body */
+  --step-1:   1.125rem;      /* 18px lead */
+  --step-2:   1.375rem;      /* 22px h4 */
+  --step-3:   1.6rem;        /* 26px h3 */
+  --step-4:   2.05rem;       /* 33px h2 */
+  --step-5:   2.85rem;       /* 46px h1 */
+  --step-6:   4rem;          /* 64px display */
+
+  --measure: 65ch;
 }
 
+/* ──────────────────────────────────────────────────────────────────
+   Paper-grain background — single inline SVG noise, performant.
+   The texture is subtle (opacity .35) but lifts the page from
+   "flat web" toward "printed paper". Disabled at reduced-motion
+   only because of the contrast it can cause on certain screens.
+   ────────────────────────────────────────────────────────────────── */
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "kern", "liga", "calt", "ss01";
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
   body {
-    background: var(--color-cream);
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.07  0 0 0 0 0.08  0 0 0 0 0.10  0 0 0 0.045 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),
+      var(--color-cream);
     color: var(--color-ink);
-    font-family: var(--font-sans);
+    font-family: var(--font-serif);
+    font-size: var(--step-0);
     line-height: 1.65;
+    font-variation-settings: "opsz" 14;
   }
 
+  /* Display headings — Fraunces with softer optical sizing */
   h1, h2, h3, h4 {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
     color: var(--color-navy);
-    letter-spacing: -0.015em;
-    line-height: 1.15;
+    letter-spacing: -0.018em;
+    line-height: 1.12;
+    font-weight: 500;
+    font-variation-settings: "opsz" 60, "SOFT" 50, "WONK" 0;
+  }
+
+  /* All UI chrome (nav, buttons, labels, kickers) — Plex Sans */
+  nav, button, label, .kicker, .table-academic th, .badge,
+  .meta, .anchor-link, [class*="tracking-"] {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss02", "ss03";
   }
 
   a {
     color: var(--color-navy);
     text-decoration: underline;
-    text-decoration-color: rgb(27 54 93 / 0.25);
+    text-decoration-color: var(--color-hairline);
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
-    transition: text-decoration-color 0.15s ease, color 0.15s ease;
+    transition: text-decoration-color 180ms ease, color 180ms ease;
   }
-
   a:hover {
-    text-decoration-color: var(--color-navy);
+    text-decoration-color: var(--color-gold);
+    color: var(--color-gold-deep);
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role="tab"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 1px;
   }
 
   code:not(pre code) {
     font-family: var(--font-mono);
-    font-size: 0.88em;
-    padding: 0.12em 0.35em;
-    background: var(--color-cream-deep);
+    font-size: 0.86em;
+    padding: 0.08em 0.36em;
+    background: var(--color-vellum);
     border: 1px solid var(--color-line);
-    border-radius: 4px;
+    border-radius: 2px;
+    color: var(--color-ink);
   }
 
   pre {
     font-family: var(--font-mono);
-    background: #f8f6f0 !important;
+    background: var(--color-paper) !important;
     border: 1px solid var(--color-line);
-    border-radius: 6px;
-    padding: 1rem 1.1rem;
+    border-radius: 2px;
+    padding: 1.1rem 1.2rem;
     overflow-x: auto;
-    font-size: 0.86rem;
-    line-height: 1.55;
+    font-size: 0.84rem;
+    line-height: 1.6;
   }
 
   blockquote {
-    border-left: 3px solid var(--color-gold);
-    padding: 0.2rem 0 0.2rem 1.1rem;
-    margin: 1.5rem 0;
+    border-left: 2px solid var(--color-gold);
+    padding: 0.3rem 0 0.3rem 1.2rem;
+    margin: 1.8rem 0;
     color: var(--color-slate);
     font-style: italic;
+    font-family: var(--font-display);
+    font-size: 1.05em;
+    font-variation-settings: "opsz" 36, "SOFT" 100;
   }
 
   hr {
     border: none;
     border-top: 1px solid var(--color-line);
-    margin: 2.5rem 0;
+    margin: 2.8rem 0;
   }
 
   ::selection {
     background: var(--color-gold-soft);
     color: var(--color-ink);
   }
+
+  /* Skip link for keyboard users */
+  .skip-link {
+    position: absolute; left: -10000px; top: 0;
+    background: var(--color-navy); color: var(--color-paper);
+    padding: 0.6rem 1rem; font-family: var(--font-sans); font-size: 0.85rem;
+    z-index: 100; text-decoration: none;
+  }
+  .skip-link:focus-visible { left: 1rem; top: 1rem; }
 }
 
+/* ──────────────────────────────────────────────────────────────────
+   Components — academic prose, kickers, cards, tables.
+   ────────────────────────────────────────────────────────────────── */
 @layer components {
   .prose-academic {
-    max-width: 68ch;
+    max-width: var(--measure);
+    font-size: var(--step-0);
+    line-height: 1.68;
   }
 
   .prose-academic p {
-    margin: 0 0 1.1rem 0;
-    color: #1f2a3d;
+    margin: 0 0 1.15rem 0;
+    color: #14213d;
   }
 
   .prose-academic h2 {
-    font-size: 1.85rem;
-    margin: 2.6rem 0 0.9rem;
-    padding-bottom: 0.5rem;
+    font-size: var(--step-4);
+    margin: 2.6rem 0 1.0rem;
+    padding-bottom: 0.6rem;
     border-bottom: 1px solid var(--color-line);
+    font-variation-settings: "opsz" 48, "SOFT" 30;
   }
-
   .prose-academic h3 {
-    font-size: 1.3rem;
-    margin: 2rem 0 0.7rem;
-    color: var(--color-navy-soft);
+    font-size: var(--step-3);
+    margin: 2.2rem 0 0.7rem;
+    color: var(--color-navy);
+    font-variation-settings: "opsz" 36, "SOFT" 50;
   }
-
   .prose-academic h4 {
-    font-size: 1.05rem;
-    margin: 1.5rem 0 0.5rem;
-    color: var(--color-slate);
+    font-size: 0.78rem;
+    margin: 1.6rem 0 0.5rem;
+    color: var(--color-gold-deep);
     font-family: var(--font-sans);
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.14em;
   }
 
   .prose-academic ul, .prose-academic ol {
     margin: 0 0 1.2rem 1.4rem;
   }
-
-  .prose-academic li {
-    margin: 0.35rem 0;
-  }
+  .prose-academic li { margin: 0.38rem 0; }
+  .prose-academic li::marker { color: var(--color-hairline); }
 
   .prose-academic .lead {
-    font-size: 1.15rem;
-    line-height: 1.55;
-    color: var(--color-slate);
-    margin-bottom: 1.6rem;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.5;
+    color: var(--color-ink);
+    margin-bottom: 1.8rem;
+    font-variation-settings: "opsz" 48, "SOFT" 80, "wght" 400;
+    letter-spacing: -0.005em;
   }
 
+  /* Drop cap — first letter of section-opening paragraphs.
+     Tuned to baseline; only applies to .prose-academic > .lead. */
+  .prose-academic .lead.dropcap::first-letter {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 144, "SOFT" 30, "wght" 500;
+    font-size: 4.4em;
+    line-height: 0.85;
+    float: left;
+    padding: 0.35rem 0.6rem 0 0;
+    margin: 0.15rem 0 -0.3rem 0;
+    color: var(--color-navy);
+  }
+
+  /* Editorial kickers — small, all-caps, gold */
   .kicker {
     display: inline-block;
     font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-gold);
+    color: var(--color-gold-deep);
     font-family: var(--font-sans);
   }
 
+  /* Hand-drawn-style hairline rule with a centerpiece */
+  .rule-ornament {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0.6rem 0 1.1rem;
+    color: var(--color-hairline);
+  }
+  .rule-ornament::before,
+  .rule-ornament::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid currentColor;
+  }
+  .rule-ornament svg { color: var(--color-gold); flex: 0 0 auto; }
+
   .rule-line {
     display: inline-block;
-    width: 36px;
-    height: 2px;
+    width: 38px; height: 1.5px;
     background: var(--color-navy);
-    margin: 0.6rem 0 1rem;
+    margin: 0.7rem 0 1rem;
   }
 
+  /* Cards — square corners; the visual interest is in the shadow */
   .card {
     background: var(--color-paper);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
-    padding: 1.5rem;
+    padding: 1.6rem;
+    box-shadow: 0 1px 0 0 var(--color-hairline);
   }
-
   .card-warm {
-    background: var(--color-cream-deep);
+    background: var(--color-vellum);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
     padding: 1.5rem;
   }
+  .card-bare {
+    background: transparent;
+    border-top: 1px solid var(--color-line);
+    padding: 1.6rem 0 0;
+  }
 
+  /* Pull quote — Fraunces italic at a comfortable display weight */
   .pull-quote {
-    font-family: var(--font-serif);
-    font-size: 1.4rem;
-    line-height: 1.45;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.55rem;
+    line-height: 1.4;
     color: var(--color-navy);
     border-top: 1px solid var(--color-line);
     border-bottom: 1px solid var(--color-line);
     padding: 1.5rem 0;
-    margin: 2rem 0;
-    font-style: italic;
+    margin: 2.2rem 0;
+    font-variation-settings: "opsz" 48, "SOFT" 70;
   }
 
-  .footnote-ref {
-    color: var(--color-navy);
-    font-size: 0.75em;
-    vertical-align: super;
-    text-decoration: none;
-    padding: 0 0.15em;
+  /* Marginalia — small notes that sit to the side of the prose */
+  .margin-note {
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--color-slate);
+    border-left: 1px solid var(--color-gold);
+    padding-left: 0.85rem;
+    margin: 1rem 0;
+  }
+  .margin-note .marker {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-gold-deep);
+    margin-bottom: 0.15rem;
   }
 
+  /* Academic table */
   .table-academic {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.92rem;
-    margin: 1.5rem 0;
+    font-size: 0.93rem;
+    margin: 1.6rem 0;
   }
-
   .table-academic th {
     text-align: left;
-    border-bottom: 2px solid var(--color-navy);
-    padding: 0.7rem 0.8rem;
+    border-top: 2px solid var(--color-navy);
+    border-bottom: 1px solid var(--color-navy);
+    padding: 0.7rem 0.85rem;
     font-weight: 600;
     color: var(--color-navy);
     font-family: var(--font-sans);
-    font-size: 0.82rem;
+    font-size: 0.74rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.1em;
   }
-
   .table-academic td {
     border-bottom: 1px solid var(--color-line);
-    padding: 0.7rem 0.8rem;
+    padding: 0.72rem 0.85rem;
     vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+  .table-academic tr:last-child td {
+    border-bottom: 2px solid var(--color-navy);
   }
 
+  /* Badges — three states; bordered, square */
   .badge {
     display: inline-block;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
+    letter-spacing: 0.06em;
+    padding: 0.18rem 0.55rem;
     border: 1px solid;
+    text-transform: uppercase;
     font-family: var(--font-sans);
   }
+  .badge-include { background: var(--color-sage-soft);   color: #2d4329; border-color: var(--color-sage); }
+  .badge-exclude { background: var(--color-sienna-soft); color: #6c2d12; border-color: var(--color-sienna); }
+  .badge-caution { background: var(--color-gold-soft);   color: #5e4b14; border-color: var(--color-gold); }
 
-  .badge-include { background: var(--color-sage-soft); color: #2d4329; border-color: #b8caa7; }
-  .badge-exclude { background: var(--color-sienna-soft); color: #6c2d12; border-color: #d9a786; }
-  .badge-caution { background: var(--color-gold-soft); color: #6d4d05; border-color: #d4be7e; }
+  /* Section number ribbons — for §1..§4 markers */
+  .section-marker {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 48, "SOFT" 100;
+    font-size: 3.5rem;
+    line-height: 1;
+    color: var(--color-gold);
+    font-style: italic;
+    font-weight: 400;
+  }
 
-  .anchor-link {
-    color: var(--color-faint);
-    margin-right: 0.4rem;
-    text-decoration: none;
+  /* KPI ── numeric display blocks for /code */
+  .kpi {
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    padding: 1.1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-label {
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-mute);
+  }
+  .kpi-value {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 60, "SOFT" 30, "wght" 400;
+    font-size: 2.4rem;
+    line-height: 1.05;
+    color: var(--color-navy);
+    margin-top: 0.25rem;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .kpi-spark {
+    margin-top: 0.55rem;
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 18px;
+  }
+  .kpi-spark span {
+    display: block;
+    width: 4px;
+    background: var(--color-gold);
+    opacity: 0.55;
+  }
+
+  /* Figure block — for inline SVG scientific figures */
+  .figure {
+    margin: 2rem 0;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--color-line);
+  }
+  .figure-label {
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-gold-deep);
+    margin-bottom: 0.35rem;
+  }
+  .figure-title {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--color-navy);
+    margin-bottom: 0.7rem;
+    font-style: italic;
+    font-variation-settings: "opsz" 36, "SOFT" 80;
+  }
+  .figure-caption {
+    font-size: 0.83rem;
+    color: var(--color-slate);
+    margin-top: 0.7rem;
+    line-height: 1.5;
+    font-family: var(--font-serif);
+    font-style: italic;
+    max-width: 60ch;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Motion — staggered reveals on page load, refined link hovers.
+   All animations gated behind prefers-reduced-motion = no-preference.
+   ────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transform: translateY(6px);
+    animation: reveal 700ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  }
+  .reveal[data-delay="1"] { animation-delay: 60ms;  }
+  .reveal[data-delay="2"] { animation-delay: 140ms; }
+  .reveal[data-delay="3"] { animation-delay: 240ms; }
+  .reveal[data-delay="4"] { animation-delay: 340ms; }
+  .reveal[data-delay="5"] { animation-delay: 440ms; }
+
+  @keyframes reveal {
+    to { opacity: 1; transform: translateY(0); }
   }
 
-  h2:hover .anchor-link, h3:hover .anchor-link {
-    opacity: 1;
+  /* Link underline grow on hover */
+  .link-grow {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    text-decoration: none;
+    transition: background-size 280ms ease;
+  }
+  .link-grow:hover { background-size: 100% 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-/* DAG container override */
-.dagitty-container svg {
-  width: 100%;
-  height: auto;
-  background: var(--color-paper);
-}
+/* DAG container — Cytoscape SVG fills nicely */
+.dagitty-container svg { width: 100%; height: auto; background: var(--color-paper); }
+
+/* KaTeX — bring its serif slightly closer to our body */
+.katex { font-size: 1.02em; }

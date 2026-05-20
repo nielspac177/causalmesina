@@ -1,62 +1,100 @@
 ---
+import Ornament from "./Ornament.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
-<section class="border-b border-[var(--color-line)]">
-  <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-16 lg:py-24 grid lg:grid-cols-[1.5fr_1fr] gap-12 items-center">
+<section class="border-b border-[var(--color-line)] relative overflow-hidden">
+  <!-- Decorative corner ornaments -->
+  <svg class="hidden lg:block absolute top-8 right-8 text-[var(--color-hairline)]" width="80" height="80" viewBox="0 0 80 80" aria-hidden="true">
+    <circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-width="0.5"/>
+    <circle cx="40" cy="40" r="22" fill="none" stroke="currentColor" stroke-width="0.5"/>
+    <line x1="40" y1="8" x2="40" y2="72" stroke="currentColor" stroke-width="0.3"/>
+    <line x1="8" y1="40" x2="72" y2="40" stroke="currentColor" stroke-width="0.3"/>
+  </svg>
+
+  <div class="max-w-[1180px] mx-auto px-6 lg:px-10 pt-16 lg:pt-24 pb-12 lg:pb-16 grid lg:grid-cols-[1.6fr_1fr] gap-14 items-start">
     <div>
-      <span class="kicker">A clinician's guide</span>
-      <span class="rule-line block"></span>
-      <h1 class="font-serif text-5xl lg:text-6xl leading-[0.98] text-[var(--color-navy)] font-semibold">
-        Propensity score matching <span class="text-[var(--color-gold)] italic">for neurosurgical research.</span>
+      <!-- volume / issue masthead -->
+      <div class="reveal" data-delay="1">
+        <div class="flex items-baseline gap-4 text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans border-b border-[var(--color-line)] pb-2 mb-6">
+          <span>Vol. I — N° 1</span>
+          <span class="text-[var(--color-hairline)]">·</span>
+          <span>Methodology</span>
+          <span class="text-[var(--color-hairline)]">·</span>
+          <span class="text-[var(--color-gold-deep)]">Open access</span>
+        </div>
+      </div>
+
+      <div class="reveal" data-delay="2">
+        <span class="kicker">A clinician's guide</span>
+        <span class="rule-line block"></span>
+      </div>
+
+      <h1 class="reveal font-display text-[2.65rem] sm:text-5xl lg:text-[3.6rem] xl:text-[4.2rem] leading-[0.98] text-[var(--color-navy)]"
+          data-delay="3"
+          style="font-variation-settings: 'opsz' 144, 'SOFT' 60, 'wght' 500; letter-spacing: -0.025em;">
+        Propensity score matching
+        <span class="block text-[var(--color-gold-deep)] italic" style="font-variation-settings: 'opsz' 144, 'SOFT' 100, 'wght' 450; font-size: 0.82em; margin-top: 0.15em;">for neurosurgical research.</span>
       </h1>
-      <p class="text-lg lg:text-xl mt-6 text-[var(--color-slate)] max-w-[60ch] leading-relaxed">
-        When randomization is not possible, propensity score methods can rescue causal inference from observational data — if used carefully. This guide is built for clinicians who need to read, write, or review such studies.
+
+      <p class="reveal font-display text-xl lg:text-[1.35rem] mt-7 text-[var(--color-ink)] max-w-[58ch] leading-[1.55]"
+         data-delay="4"
+         style="font-variation-settings: 'opsz' 36, 'SOFT' 80, 'wght' 400;">
+        When randomisation is not possible, propensity score methods can rescue causal inference from observational data — if used carefully. This guide is built for clinicians who need to read, write, or review such studies.
       </p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a href="#what" class="no-underline inline-block px-5 py-2.5 bg-[var(--color-navy)] text-white text-sm font-medium hover:bg-[var(--color-navy-soft)] transition rounded">
-          Start reading →
+
+      <div class="reveal mt-9 flex flex-wrap items-center gap-x-5 gap-y-3" data-delay="5">
+        <a href="#what" class="no-underline inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--color-navy)] text-[var(--color-paper)] text-[13px] font-medium hover:bg-[var(--color-ink)] transition tracking-wide font-sans">
+          Start reading
+          <svg width="14" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M0 5 L12 5 M8 1 L12 5 L8 9" stroke="currentColor" stroke-width="1.2"/></svg>
         </a>
-        <a href={`${base}/tool`} class="no-underline inline-block px-5 py-2.5 border border-[var(--color-navy)] text-[var(--color-navy)] text-sm font-medium hover:bg-[var(--color-navy)] hover:text-white transition rounded">
-          Open covariate-screening tool
+        <a href={`${base}/tool`} class="no-underline inline-flex items-center gap-2 px-5 py-2.5 border border-[var(--color-navy)] text-[var(--color-navy)] text-[13px] font-medium hover:bg-[var(--color-navy)] hover:text-[var(--color-paper)] transition tracking-wide font-sans">
+          Covariate-screening tool
         </a>
-        <a href={`${base}/dag`} class="no-underline inline-block px-5 py-2.5 text-[var(--color-slate)] text-sm font-medium hover:text-[var(--color-navy)] transition">
-          Explore the DAG →
+        <a href={`${base}/dag`} class="no-underline text-[var(--color-slate)] text-[13px] font-medium hover:text-[var(--color-navy)] transition tracking-wide font-sans link-grow">
+          Explore the DAG  →
         </a>
       </div>
     </div>
-    <aside class="lg:border-l lg:border-[var(--color-line)] lg:pl-10">
-      <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mb-3">In this guide</div>
-      <ol class="space-y-3 text-sm">
-        <li class="flex gap-3">
-          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§1</span>
+
+    <!-- Editorial TOC ── numbered, with brief abstracts -->
+    <aside class="reveal lg:border-l lg:border-[var(--color-line)] lg:pl-10 lg:-mt-2" data-delay="5">
+      <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans border-b border-[var(--color-line)] pb-2 mb-5">In this issue</div>
+      <ol class="space-y-5 text-sm">
+        <li class="grid grid-cols-[34px_1fr] gap-3">
+          <span class="section-marker text-[2rem] leading-none">§1</span>
           <div>
-            <a href="#what" class="no-underline text-[var(--color-navy)] font-medium">What is a propensity score?</a>
-            <div class="text-[var(--color-mute)] text-xs">Intuition, math, and the conditional-exchangeability assumption.</div>
+            <a href="#what" class="no-underline text-[var(--color-navy)] font-medium font-display text-[1.05rem]" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">What is a propensity score?</a>
+            <div class="text-[var(--color-mute)] text-[12px] mt-0.5 leading-snug">Intuition, math, and the conditional-exchangeability assumption.</div>
           </div>
         </li>
-        <li class="flex gap-3">
-          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§2</span>
+        <li class="grid grid-cols-[34px_1fr] gap-3">
+          <span class="section-marker text-[2rem] leading-none">§2</span>
           <div>
-            <a href="#when" class="no-underline text-[var(--color-navy)] font-medium">When to use PSM</a>
-            <div class="text-[var(--color-mute)] text-xs">PSM vs. regression, IPTW, IV, and randomization.</div>
+            <a href="#when" class="no-underline text-[var(--color-navy)] font-medium font-display text-[1.05rem]" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">When to use it</a>
+            <div class="text-[var(--color-mute)] text-[12px] mt-0.5 leading-snug">PSM versus regression, IPTW, instrumental variables, and randomisation.</div>
           </div>
         </li>
-        <li class="flex gap-3">
-          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§3</span>
+        <li class="grid grid-cols-[34px_1fr] gap-3">
+          <span class="section-marker text-[2rem] leading-none">§3</span>
           <div>
-            <a href="#how" class="no-underline text-[var(--color-navy)] font-medium">How to do it</a>
-            <div class="text-[var(--color-mute)] text-xs">A 7-step workflow with R, Python, Stata, SAS.</div>
+            <a href="#how" class="no-underline text-[var(--color-navy)] font-medium font-display text-[1.05rem]" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">How to do it</a>
+            <div class="text-[var(--color-mute)] text-[12px] mt-0.5 leading-snug">A seven-step workflow, with R, Python, Stata, and SAS.</div>
           </div>
         </li>
-        <li class="flex gap-3">
-          <span class="font-serif text-2xl text-[var(--color-gold)] leading-none">§4</span>
+        <li class="grid grid-cols-[34px_1fr] gap-3">
+          <span class="section-marker text-[2rem] leading-none">§4</span>
           <div>
-            <a href="#cases" class="no-underline text-[var(--color-navy)] font-medium">Neurosurgery case studies</a>
-            <div class="text-[var(--color-mute)] text-xs">Clipping vs. coiling, flow diversion, UIA management.</div>
+            <a href="#cases" class="no-underline text-[var(--color-navy)] font-medium font-display text-[1.05rem]" style="font-variation-settings: 'opsz' 36, 'SOFT' 50;">Neurosurgery cases</a>
+            <div class="text-[var(--color-mute)] text-[12px] mt-0.5 leading-snug">Coiling vs clipping, flow diversion, conservative management.</div>
           </div>
         </li>
       </ol>
     </aside>
+  </div>
+
+  <!-- Hairline ornament at section base -->
+  <div class="max-w-[1180px] mx-auto px-6 lg:px-10">
+    <Ornament variant="fleuron" />
   </div>
 </section>

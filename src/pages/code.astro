@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { scanSource } from "../lib/scanSource";
+import Ornament from "../components/Ornament.astro";
 
 const graph = scanSource();
 
@@ -19,78 +20,113 @@ const byCat = graph.nodes.reduce<Record<string, { count: number; lines: number }
 }, {});
 
 const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
+
+// Sparkline data — distribution of file sizes (bins of lines)
+function spark(values: number[], buckets: number, scaleMax: number) {
+  const bs = new Array(buckets).fill(0);
+  for (const v of values) {
+    const idx = Math.min(buckets - 1, Math.floor((v / scaleMax) * buckets));
+    bs[idx]++;
+  }
+  const max = Math.max(...bs, 1);
+  return bs.map((b) => Math.round((b / max) * 100));
+}
+const lineSpark = spark(graph.nodes.map((n) => n.lines), 14, Math.max(...graph.nodes.map((n) => n.lines)));
+const importsPerFile = graph.nodes.map((n) => n.imports.length);
+const importSpark = spark(importsPerFile, 14, Math.max(...importsPerFile, 1));
+const byteSpark = spark(graph.nodes.map((n) => n.bytes), 14, Math.max(...graph.nodes.map((n) => n.bytes)));
+const edgeSpark = spark(graph.nodes.map((n) => graph.edges.filter((e) => e.source === n.id).length), 14, Math.max(1, ...graph.nodes.map((n) => graph.edges.filter((e) => e.source === n.id).length)));
 ---
 
 <Layout active="code" title="Code map — causalmesina">
   <section class="border-b border-[var(--color-line)]">
     <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-14">
-      <span class="kicker">Tool 3</span>
-      <h1 class="font-serif text-4xl text-[var(--color-navy)] mt-2 mb-3">Code map &amp; call graph</h1>
-      <p class="text-lg text-[var(--color-slate)] max-w-[68ch] leading-relaxed">
-        A dashboard for this site's own source. The graph below is regenerated at every build by scanning <code>src/</code>, parsing import statements, and rendering the dependency structure. Click any node to highlight its neighbourhood.
+      <div class="flex items-baseline gap-4 text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans border-b border-[var(--color-line)] pb-2 mb-6">
+        <span>Tool · iii</span>
+        <span class="text-[var(--color-hairline)]">·</span>
+        <span>Self-referential</span>
+        <span class="text-[var(--color-hairline)]">·</span>
+        <span class="text-[var(--color-gold-deep)]">Build-time dashboard</span>
+      </div>
+      <span class="kicker">Companion · Code map</span>
+      <h1 class="font-display text-5xl text-[var(--color-navy)] mt-3 mb-4" style="font-variation-settings: 'opsz' 144, 'SOFT' 60, 'wght' 500;">A dashboard for this site's own source.</h1>
+      <p class="font-display text-xl text-[var(--color-ink)] max-w-[64ch] leading-relaxed" style="font-variation-settings: 'opsz' 36, 'SOFT' 80;">
+        The graph below is regenerated at every build by scanning <code>src/</code>, parsing every <code>import</code> statement, and rendering the resulting dependency graph. Click a node to inspect its neighbourhood.
       </p>
     </div>
   </section>
 
   <section>
     <div class="max-w-[1180px] mx-auto px-6 lg:px-10 py-10">
-      <!-- KPI strip -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div class="card">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Source files</div>
-          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.files}</div>
+      <!-- KPI strip with sparklines -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+        <div class="kpi">
+          <div class="kpi-label">Source files</div>
+          <div class="kpi-value">{totals.files}</div>
+          <div class="kpi-spark" aria-hidden="true">
+            {byteSpark.map((h) => <span style={`height:${Math.max(2, h * 0.18)}px`}/>)}
+          </div>
         </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Lines of code</div>
-          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.lines.toLocaleString()}</div>
+        <div class="kpi">
+          <div class="kpi-label">Lines of code</div>
+          <div class="kpi-value">{totals.lines.toLocaleString()}</div>
+          <div class="kpi-spark" aria-hidden="true">
+            {lineSpark.map((h) => <span style={`height:${Math.max(2, h * 0.18)}px`}/>)}
+          </div>
         </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Import edges</div>
-          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{totals.edges}</div>
+        <div class="kpi">
+          <div class="kpi-label">Import edges</div>
+          <div class="kpi-value">{totals.edges}</div>
+          <div class="kpi-spark" aria-hidden="true">
+            {edgeSpark.map((h) => <span style={`height:${Math.max(2, h * 0.18)}px`}/>)}
+          </div>
         </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)]">Source size</div>
-          <div class="font-serif text-3xl text-[var(--color-navy)] mt-1">{(totals.bytes / 1024).toFixed(1)}<span class="text-base text-[var(--color-mute)] ml-1">KB</span></div>
+        <div class="kpi">
+          <div class="kpi-label">Source size</div>
+          <div class="kpi-value">{(totals.bytes / 1024).toFixed(1)}<span class="text-base text-[var(--color-mute)] ml-1 font-sans">KB</span></div>
+          <div class="kpi-spark" aria-hidden="true">
+            {importSpark.map((h) => <span style={`height:${Math.max(2, h * 0.18)}px`}/>)}
+          </div>
         </div>
       </div>
 
       <div class="grid lg:grid-cols-[2fr_1fr] gap-6 items-start">
         <div class="card p-0 overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-[var(--color-line)] bg-[var(--color-cream-deep)]">
-            <div class="flex gap-3 text-xs">
-              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#1B365D"></span> Page</span>
-              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#B8860B"></span> Layout</span>
-              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#5C7C5A"></span> Component</span>
-              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#B85C38"></span> Style</span>
-              <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full" style="background:#475569"></span> Lib</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-[var(--color-line)] bg-[var(--color-vellum)]/50">
+            <div class="flex gap-3 text-[11px] font-sans">
+              <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5" style="background:#163A5F"></span> Page</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5" style="background:#9C7C2F"></span> Layout</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5" style="background:#4F6B4D"></span> Component</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5" style="background:#A85436"></span> Style</span>
+              <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5" style="background:#4a5468"></span> Lib</span>
             </div>
             <div class="flex gap-2">
-              <button id="cy-fit" class="text-xs px-2.5 py-1 rounded border border-[var(--color-line-strong)] hover:bg-white">Fit</button>
-              <button id="cy-layout" class="text-xs px-2.5 py-1 rounded border border-[var(--color-line-strong)] hover:bg-white">Re-layout</button>
+              <button id="cy-fit" class="text-[11px] px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] font-sans">Fit</button>
+              <button id="cy-layout" class="text-[11px] px-2.5 py-1 border border-[var(--color-line-strong)] hover:bg-[var(--color-paper)] font-sans">Re-layout</button>
             </div>
           </div>
-          <div id="cy-code" style="height: 620px; background: #fcfaf5;"></div>
+          <div id="cy-code" style="height: 620px; background: var(--color-paper);"></div>
         </div>
 
         <aside>
           <div class="card">
-            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">By category</div>
-            <ul class="space-y-2 text-sm">
+            <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold mb-3">By category</div>
+            <ul class="space-y-2 text-sm font-sans">
               {Object.entries(byCat).sort((a, b) => b[1].lines - a[1].lines).map(([cat, v]) => (
                 <li class="flex justify-between border-b border-[var(--color-line)] pb-2 last:border-0">
-                  <span class="capitalize">{cat}</span>
-                  <span class="text-[var(--color-mute)] text-xs">{v.count} files · {v.lines} lines</span>
+                  <span class="capitalize text-[var(--color-ink)]">{cat}</span>
+                  <span class="text-[var(--color-mute)] text-xs tabular-nums">{v.count} · {v.lines} L</span>
                 </li>
               ))}
             </ul>
           </div>
 
           <div class="card mt-4">
-            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Largest files</div>
-            <ul class="space-y-1 text-xs">
+            <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold mb-3">Largest files</div>
+            <ul class="space-y-1.5 text-[11px] font-mono">
               {sortedFiles.slice(0, 10).map((f) => (
-                <li class="flex justify-between gap-2">
-                  <span class="font-mono truncate" title={f.path}>{f.path}</span>
+                <li class="flex justify-between gap-2 tabular-nums">
+                  <span class="truncate" title={f.path}>{f.path}</span>
                   <span class="text-[var(--color-mute)] whitespace-nowrap">{f.lines}L</span>
                 </li>
               ))}
@@ -98,19 +134,24 @@ const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
           </div>
 
           <div class="card mt-4" id="node-detail">
-            <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Selected node</div>
+            <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold mb-3">Selected node</div>
             <p class="text-sm text-[var(--color-mute)] italic">Click a node in the graph to inspect.</p>
           </div>
         </aside>
       </div>
 
-      <div class="card mt-8 p-0 overflow-hidden">
+      <div class="mt-10">
+        <Ornament variant="diamond" />
+        <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans mb-2 text-center">Files · sorted by line count</div>
+      </div>
+
+      <div class="card mt-2 p-0 overflow-hidden">
         <table class="table-academic">
           <thead><tr><th>File</th><th>Category</th><th>Lines</th><th>Bytes</th><th>Imports</th></tr></thead>
           <tbody>
             {sortedFiles.map((f) => (
               <tr>
-                <td class="font-mono text-xs">{f.path}</td>
+                <td class="font-mono text-[11px]">{f.path}</td>
                 <td><span class="badge badge-include capitalize">{f.category}</span></td>
                 <td>{f.lines}</td>
                 <td>{f.bytes}</td>
@@ -127,8 +168,8 @@ const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
   <script is:inline define:vars={{ graph }} src="https://unpkg.com/cytoscape-cose-bilkent@4.1.0/cytoscape-cose-bilkent.js"></script>
   <script is:inline define:vars={{ graph }}>
     const palette = {
-      page: "#1B365D", layout: "#B8860B", component: "#5C7C5A",
-      style: "#B85C38", lib: "#475569", other: "#9AA6B8",
+      page: "#163A5F", layout: "#9C7C2F", component: "#4F6B4D",
+      style: "#A85436", lib: "#4a5468", other: "#98a0ad",
     };
 
     const elements = [
@@ -149,26 +190,26 @@ const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
             label: "data(label)",
             "text-valign": "center",
             "text-halign": "center",
-            "font-family": "Inter, sans-serif",
+            "font-family": "IBM Plex Sans, sans-serif",
             "font-size": 10,
             "font-weight": 500,
-            "color": "#fff",
+            "color": "#faf5ea",
             "padding": 6,
             "width": (e) => Math.max(60, Math.min(160, e.data("label").length * 6 + 10)),
             "height": 26,
             "background-color": (e) => palette[e.data("category")] || palette.other,
-            "border-width": 1,
-            "border-color": "#0B1F3A",
-            "border-opacity": 0.25,
+            "border-width": 0.5,
+            "border-color": "#0a1929",
+            "border-opacity": 0.3,
           },
         },
         { selector: "edge", style: {
-            width: 1.1, "line-color": "#9AA6B8",
-            "target-arrow-color": "#9AA6B8", "target-arrow-shape": "triangle",
-            "arrow-scale": 0.8, "curve-style": "bezier",
+            width: 1.0, "line-color": "#b8a983",
+            "target-arrow-color": "#b8a983", "target-arrow-shape": "triangle",
+            "arrow-scale": 0.75, "curve-style": "bezier",
         }},
         { selector: ".dim", style: { opacity: 0.12 } },
-        { selector: ".focus", style: { "border-color": "#B8860B", "border-width": 3 } },
+        { selector: ".focus", style: { "border-color": "#9C7C2F", "border-width": 2.5 } },
       ],
       layout: { name: "cose-bilkent", animate: false, nodeDimensionsIncludeLabels: true, randomize: false, idealEdgeLength: 110, nodeRepulsion: 8500 },
       wheelSensitivity: 0.2,
@@ -184,11 +225,11 @@ const sortedFiles = [...graph.nodes].sort((a, b) => b.lines - a.lines);
       n.addClass("focus");
       const d = n.data();
       detail.innerHTML = `
-        <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-gold)] font-semibold mb-3">Selected node</div>
+        <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-gold-deep)] font-sans font-semibold mb-3">Selected node</div>
         <div class="font-mono text-sm text-[var(--color-navy)] mb-1">${d.path}</div>
-        <div class="text-xs text-[var(--color-mute)] mb-2">${d.category} · ${d.lines} lines</div>
-        <div class="text-xs uppercase tracking-[0.12em] text-[var(--color-faint)] mt-3 mb-1">Imports (${d.imports.length})</div>
-        <ul class="text-xs space-y-0.5">${d.imports.map((i) => `<li class="font-mono text-[var(--color-slate)]">${i}</li>`).join("") || '<li class="italic text-[var(--color-mute)]">none</li>'}</ul>
+        <div class="text-xs text-[var(--color-mute)] mb-2 font-sans">${d.category} · ${d.lines} lines</div>
+        <div class="text-[10px] uppercase tracking-[0.22em] text-[var(--color-mute)] font-sans mt-3 mb-1">Imports (${d.imports.length})</div>
+        <ul class="text-[11px] space-y-0.5">${d.imports.map((i) => `<li class="font-mono text-[var(--color-slate)]">${i}</li>`).join("") || '<li class="italic text-[var(--color-mute)]">none</li>'}</ul>
       `;
     });
     cy.on("tap", (e) => {

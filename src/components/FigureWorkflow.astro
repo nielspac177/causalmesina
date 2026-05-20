@@ -1,0 +1,36 @@
+---
+const steps = [
+  { n: "I",   label: "Define question" },
+  { n: "II",  label: "Select covariates" },
+  { n: "III", label: "Estimate PS" },
+  { n: "IV",  label: "Match or weight" },
+  { n: "V",   label: "Assess balance" },
+  { n: "VI",  label: "Estimate effect" },
+  { n: "VII", label: "Sensitivity" },
+];
+const W = 700, H = 130;
+const padL = 24, padR = 24;
+const colW = (W - padL - padR) / steps.length;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Seven-step propensity score matching workflow: define question, select covariates, estimate PS, match or weight, assess balance, estimate effect, sensitivity analysis." style="width:100%;height:auto;font-family:'IBM Plex Sans',sans-serif;">
+  <!-- connecting rail -->
+  <line x1={padL + colW / 2} y1="55" x2={W - padR - colW / 2} y2="55" stroke="#d9cfb7" stroke-width="0.8"/>
+  {steps.map((s, i) => {
+    const cx = padL + colW * (i + 0.5);
+    return (
+      <g>
+        <!-- ring -->
+        <circle cx={cx} cy="55" r="22" fill="#faf5ea" stroke="#163A5F" stroke-width="1"/>
+        <text x={cx} y="60" text-anchor="middle" font-family="Fraunces,serif" font-style="italic" font-size="15" fill="#163A5F">{s.n}</text>
+        <!-- label below -->
+        <text x={cx} y="100" text-anchor="middle" font-size="10" fill="#4a5468" letter-spacing="0.06em">{s.label}</text>
+        {i < steps.length - 1 && (
+          <g>
+            <path d={`M ${cx + 22} 55 L ${cx + colW - 22} 55`} stroke="#163A5F" stroke-width="0.6" stroke-dasharray="3 3"/>
+            <path d={`M ${cx + colW - 24} 51 L ${cx + colW - 20} 55 L ${cx + colW - 24} 59 Z`} fill="#163A5F"/>
+          </g>
+        )}
+      </g>
+    );
+  })}
+</svg>

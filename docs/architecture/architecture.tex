@@ -130,7 +130,7 @@ The \texttt{type: module} declaration lets Node treat every \texttt{.js} file as
 
 \subsection{\texttt{astro.config.mjs}}
 
-\begin{lstlisting}[language=JavaScript,caption={astro.config.mjs --- key choices}]
+\begin{lstlisting}[language={[ANSI]C++},morekeywords={const,let,export,import,from,async,await,return,if,else,function},caption={astro.config.mjs --- key choices}]
 export default defineConfig({
   site: "https://nielspac177.github.io",
   base: "/causalmesina",
@@ -251,7 +251,7 @@ The index is the centerpiece. It is one page, four sections (\textsection 1--\te
 
 The DAG page uses Cytoscape.js loaded from \texttt{unpkg.com} via a \texttt{<script is:inline>} tag. The graph data is computed in the frontmatter and passed into the client script via Astro's \texttt{define:vars} mechanism --- this serialises the JavaScript object into the inline script as a JSON literal at build time.
 
-\begin{lstlisting}[language=JavaScript,caption={\texttt{dag.astro} --- node styling by role}]
+\begin{lstlisting}[language={[ANSI]C++},morekeywords={const,let,export,import,from,async,await,return,if,else,function},caption={\texttt{dag.astro} --- node styling by role}]
 {
   selector: "node",
   style: {
@@ -274,7 +274,7 @@ The \emph{Export DAGitty syntax} button serialises the in-memory graph back into
 
 The tool is the most stateful page on the site. The state is held in a single plain object:
 
-\begin{lstlisting}[language=JavaScript,caption={\texttt{tool.astro} --- single state object}]
+\begin{lstlisting}[language={[ANSI]C++},morekeywords={const,let,export,import,from,async,await,return,if,else,function},caption={\texttt{tool.astro} --- single state object}]
 const state = {
   locked:   false,    // context (exposure/outcome) confirmed?
   current:  "",       // variable currently being screened
@@ -310,7 +310,7 @@ Clicking a node calls a handler that dims every other node and shows that node's
 
 This is the only piece of build-time logic worth annotating line by line.
 
-\begin{lstlisting}[language=JavaScript,caption={\texttt{scanSource.ts} --- the AST-free import scanner}]
+\begin{lstlisting}[language={[ANSI]C++},morekeywords={const,let,export,import,from,async,await,return,if,else,function},caption={\texttt{scanSource.ts} --- the AST-free import scanner}]
 const importRe =
   /(?:^|\n)\s*import\s+(?:[^"']*?from\s+)?["']([^"']+)["']
    |require\(["']([^"']+)["']\)/g;

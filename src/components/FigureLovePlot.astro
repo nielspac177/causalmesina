@@ -1,0 +1,58 @@
+---
+// Fig 2 — Love plot: |SMD| before vs after matching for six covariates.
+const rows = [
+  { name: "Age",                 raw: 0.45, mat: 0.04 },
+  { name: "Aneurysm size",       raw: 0.32, mat: 0.06 },
+  { name: "Location (post.)",    raw: 0.28, mat: 0.09 },
+  { name: "Hunt-Hess",           raw: 0.18, mat: 0.03 },
+  { name: "Smoking",             raw: 0.21, mat: 0.05 },
+  { name: "Centre volume",       raw: 0.51, mat: 0.21 },
+];
+const W = 640, H = 280;
+const padL = 150, padR = 30, padT = 30, padB = 40;
+const x0 = padL, x1 = W - padR;
+const scale = (v: number) => x0 + (v / 0.6) * (x1 - x0);
+const y0 = padT, y1 = H - padB;
+const yStep = (y1 - y0) / rows.length;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Love plot showing standardised mean differences before and after matching for six covariates." style="width:100%;height:auto;font-family:'IBM Plex Sans',sans-serif;">
+  <!-- gridlines -->
+  {[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((g) => (
+    <g>
+      <line x1={scale(g)} y1={y0} x2={scale(g)} y2={y1} stroke="#d9cfb7" stroke-width="0.5"/>
+      <text x={scale(g)} y={y1 + 14} font-size="9" fill="#98a0ad" text-anchor="middle">{g.toFixed(1)}</text>
+    </g>
+  ))}
+  <!-- 0.1 threshold line -->
+  <line x1={scale(0.1)} y1={y0 - 6} x2={scale(0.1)} y2={y1} stroke="#9C7C2F" stroke-width="0.9" stroke-dasharray="4 3"/>
+  <text x={scale(0.1)} y={y0 - 10} font-size="9" fill="#9C7C2F" text-anchor="middle" letter-spacing="0.1em" style="text-transform:uppercase">|SMD| = 0.10</text>
+
+  <!-- axis -->
+  <line x1={x0} y1={y0} x2={x0} y2={y1} stroke="#0a1929" stroke-width="0.7"/>
+  <line x1={x0} y1={y1} x2={x1} y2={y1} stroke="#0a1929" stroke-width="0.7"/>
+  <text x={(x0 + x1) / 2} y={H - 6} font-size="9" fill="#4a5468" text-anchor="middle" letter-spacing="0.14em" style="text-transform:uppercase">absolute standardised mean difference</text>
+
+  <!-- rows -->
+  {rows.map((r, i) => {
+    const y = y0 + (i + 0.5) * yStep;
+    return (
+      <g>
+        <text x={x0 - 10} y={y + 3} font-size="11" fill="#4a5468" text-anchor="end">{r.name}</text>
+        <!-- connector -->
+        <line x1={scale(r.raw)} y1={y} x2={scale(r.mat)} y2={y} stroke="#0a1929" stroke-width="0.4"/>
+        <!-- raw (sienna) -->
+        <circle cx={scale(r.raw)} cy={y} r="4.5" fill="#fff" stroke="#A85436" stroke-width="1.4"/>
+        <!-- matched (sage) -->
+        <circle cx={scale(r.mat)} cy={y} r="4.5" fill="#4F6B4D"/>
+      </g>
+    );
+  })}
+
+  <!-- legend -->
+  <g font-size="10" fill="#4a5468">
+    <circle cx={x1 - 92} cy={y0 - 22} r="4.5" fill="#fff" stroke="#A85436" stroke-width="1.4"/>
+    <text x={x1 - 84} y={y0 - 19}>raw</text>
+    <circle cx={x1 - 50} cy={y0 - 22} r="4.5" fill="#4F6B4D"/>
+    <text x={x1 - 42} y={y0 - 19}>matched</text>
+  </g>
+</svg>

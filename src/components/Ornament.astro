@@ -1,0 +1,26 @@
+---
+// A small decorative hairline rule with a centered glyph.
+// Six variants — pick by `variant` prop. Default: "diamond".
+interface Props { variant?: "diamond" | "dot" | "asterism" | "fleuron" | "section" | "rule" }
+const { variant = "diamond" } = Astro.props;
+---
+<div class="rule-ornament" role="presentation" aria-hidden="true">
+  {variant === "diamond" && (
+    <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1 L13 7 L7 13 L1 7 Z" fill="none" stroke="currentColor" stroke-width="1"/><path d="M7 4 L10 7 L7 10 L4 7 Z" fill="currentColor"/></svg>
+  )}
+  {variant === "dot" && (
+    <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="2" fill="currentColor"/></svg>
+  )}
+  {variant === "asterism" && (
+    <svg width="30" height="12" viewBox="0 0 30 12"><circle cx="6"  cy="9" r="1.4" fill="currentColor"/><circle cx="15" cy="3" r="1.4" fill="currentColor"/><circle cx="24" cy="9" r="1.4" fill="currentColor"/></svg>
+  )}
+  {variant === "fleuron" && (
+    <svg width="22" height="14" viewBox="0 0 22 14"><path d="M11 1 C 14 4, 18 4, 21 7 C 18 10, 14 10, 11 13 C 8 10, 4 10, 1 7 C 4 4, 8 4, 11 1 Z" fill="none" stroke="currentColor" stroke-width="0.9"/><circle cx="11" cy="7" r="1.2" fill="currentColor"/></svg>
+  )}
+  {variant === "section" && (
+    <svg width="14" height="16" viewBox="0 0 14 16"><text x="7" y="13" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-style="italic" font-size="13" fill="currentColor">§</text></svg>
+  )}
+  {variant === "rule" && (
+    <svg width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="1" fill="currentColor"/></svg>
+  )}
+</div>
